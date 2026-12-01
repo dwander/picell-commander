@@ -209,6 +209,11 @@ pub fn handle_mouse_move(event: &MouseMoveEvent, window: &mut Window, cx: &mut A
     let (press, source) = current(cx);
     let cursor = platform::to_screen(window, event.position);
     if event.pressed_button != Some(MouseButton::Left) {
+        // 자동화 인스턴스에는 사용자의 진짜 마우스 이동(단추 안 눌림)이 가상 끌기 사이에 끼어든다 — 끌리는 창이 진짜
+        // 커서 밑으로 옮겨질 때도 OS 가 그런 이동을 보낸다. 거기서는 뗌이 늘 명시적으로 오므로 이것으로 끝내지 않는다.
+        if crate::dev_automation::enabled() {
+            return;
+        }
         // 단추를 뗀 이벤트를 놓쳤다 — 보이는 자리에 놓는다.
         if source == Some(me) {
             finish(cursor, window, cx);

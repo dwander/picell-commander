@@ -66,6 +66,8 @@ pub fn open_window(placement: Option<Placement>, tabs: Vec<WorkspaceId>, cx: &mu
         }),
         // 타이틀바 끌기를 앱이 맡는다(macOS) — 안 그러면 AppKit 이 탭 누름까지 창 끌기로 가져간다.
         app_owns_titlebar_drag: true,
+        // 자동화 인스턴스(가상 입력 시험)는 사용자가 쓰던 창 앞으로 튀어나와 포커스를 뺏지 않는다.
+        focus: !crate::dev_automation::enabled(),
         ..Default::default()
     };
     cx.open_window(options, move |window, cx| {

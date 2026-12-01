@@ -81,13 +81,15 @@ draft ──(보냄)──▶ requested ──(받는 쪽이 맡음)──▶ wo
   같이 검증된다.
 - **마운트가 안 보이면**(`/Volumes/projects` 없음 — 감시가 `ERROR` 를 찍는다) 사용자에게 Finder ⌘K 로 윈도우의 `projects`
   공유를 다시 마운트해 달라고 한다. 스스로 마운트하려 들지 않는다.
-- 앱 확인: `cargo run` 뒤 `screencapture -l <창id>` 나 `screencapture -x` 로 찍어 본다. 끌기처럼 손이 필요한 확인은 사용자에게.
+- 앱 확인: **`/run-app` 격리 실행** — `scripts/launch.sh` 로 자동화 인스턴스를 띄우고 `scripts/ctl.sh` 로 클릭·끌기(탭 떼어 내기 `drag`,
+  창 합치기 `sdrag`)·스크린샷을 한다. 사용자 커서·포커스를 건드리지 않으니 탭 끌기도 맥 세션이 직접 시험한다. 타이틀바 끌기로 창 이동·
+  신호등처럼 OS 가 처리하는 것만 사용자에게 요청한다. `shot` 은 화면 기록 권한이 필요하다(없으면 사용자에게 허용을 요청).
 - **git 은 읽기만** — `GIT_OPTIONAL_LOCKS=0 git -c diff.autoRefreshIndex=false diff …`. 맥 git 이 SMB 너머 윈도우 인덱스를
   쓰면 `index.lock` 이 남아 윈도우 git 을 막는다(picell-gpui 실측). **커밋은 윈도우가 한다.**
 - 코드를 고쳐야 하면 `working` 인 동안에만, 노트 결과에 파일과 이유를 적는다(윈도우가 diff 로 보고 커밋한다).
 
 ### 윈도우
-- 기본 검사는 커밋 관문과 같다(`scripts/precommit.ps1`). 앱 확인은 `scripts/drive.ps1`(CLAUDE.md "앱 실행·검증").
+- 기본 검사는 커밋 관문과 같다(`scripts/precommit.ps1`). 앱 확인은 `/run-app` 격리 실행, OS 경로만 `scripts/drive.ps1`(CLAUDE.md "앱 실행·검증").
 - 맥이 고친 파일은 `git diff` 로 보고, 커밋은 사용자 확인 뒤에.
 
 ## 작업 트리 읽기

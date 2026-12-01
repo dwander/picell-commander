@@ -19,6 +19,11 @@ pub fn to_screen(window: &Window, position: Point<Pixels>) -> Point<Pixels> {
     (window.bounds().origin + position) * screen_scale(window)
 }
 
+/// 화면 공간 → 창 내용 좌표 ([`to_screen`] 의 역).
+pub fn from_screen(window: &Window, point: Point<Pixels>) -> Point<Pixels> {
+    point / screen_scale(window) - window.bounds().origin
+}
+
 /// 화면 공간 점이 있는(없으면 가장 가까운) 모니터의 배율 — 거기 창을 열거나 옮길 때 논리 크기를 화면 공간으로 옮긴다.
 pub fn display_scale_at(point: Point<Pixels>) -> f32 {
     imp::display_scale_at(point)

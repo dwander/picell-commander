@@ -28,6 +28,13 @@ anyhow = "1.0"
 rust-embed = { version = "8.7.2", features = ["include-exclude"] }
 # GPUI 창 → 네이티브 핸들 (창 감추기 façade 가 HWND / NSView 를 거슬러 올라간다).
 raw-window-handle = "0.6"
+# 개발용 자동화 채널(src/dev_automation) — 창 루트 플러그인(가상 커서)이 gpui-base 의 `RootPlugin` 을 쓴다.
+# Kit 이 이미 끌어오는 크레이트라 빌드 비용이 늘지 않는다. ⚠ Kit 크레이트라 `default-features = false, features = ["gpui-fast"]`.
+gpui-base = { path = "../gpui-component/crates/base", default-features = false, features = ["gpui-fast"] }
+# 자동화 채널 — 서버 스레드 → 메인 스레드 채널, 응답 JSON, 캡처 PNG. 셋 다 GPUI 가 이미 끌어온다.
+futures = "0.3"
+serde_json = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [dev-dependencies]
 # 소스 규칙 검사(src/source_rules.rs) — 패턴 매칭.
@@ -44,6 +51,11 @@ windows = { version = "0.62", features = [
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
+# 자동화 포커스 가드(src/dev_automation/focus_guard.rs) — 앱 활성화 알림을 구독해 직전 앱으로 돌려준다.
+# gpui_macos 가 이미 쓰는 버전이라 컴파일을 공유한다. 필요한 클래스만 피처로 켠다.
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSDictionary", "NSNotification", "NSString", "block2"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSEvent", "NSRunningApplication", "NSWorkspace", "libc", "block2"] }
+block2 = "0.6"
 
 [profile.dev]
 opt-level = 0

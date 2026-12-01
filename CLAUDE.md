@@ -39,7 +39,7 @@
   rustdoc 경고 0(깨진 문서 링크), **반대 OS 교차 체크**(Windows → `check-mac.ps1`, 맥 → `check-windows.sh`, 테스트 구성까지). 1분 안팎.
   **`--no-verify` 로 건너뛰지 않는다** — 막히면 고친다. 소스 규칙의 허용 목록은 **줄어들기만** 한다(새 예외는 이유 주석과 함께).
 - 새 규칙·관문 함수를 CLAUDE.md 에 적을 때 글자로 판정되면 `source_rules.rs` 에도 더한다 — 글로만 있는 규칙은 되풀이된다.
-- UI 동작이 바뀌었으면 **앱을 띄워 확인**하고([앱 실행·검증](#앱-실행검증)) **사용자 확인을 받은 뒤** 커밋한다.
+- UI 동작이 바뀌었으면 **앱을 띄워 확인**하고(`/run-app` 격리 실행 — [앱 실행·검증](#앱-실행검증)) **사용자 확인을 받은 뒤** 커밋한다.
 - **맥 확인은 OS 차이가 날 수 있는 변경에만** 요청한다 — `cfg(target_os)` 코드, 창 크롬·창 이동·클로킹, 마우스 캡처·끌기,
   HiDPI 배율, 단축키·IME, 경로. 요청·결과 주고받기는 `/handoff` 스킬([`.claude/skills/handoff`](.claude/skills/handoff/SKILL.md)) —
   맥은 이 폴더를 SMB 로(`/Volumes/projects/picell-commander`) 열어 같은 작업 트리를 보고, 양쪽 세션이 우편함 감시로 서로의 요청·결과를 받아 자동으로 이어 간다.
@@ -213,17 +213,20 @@ src/
 ├── app/             창 열기·닫기(open_window = 창을 여는 유일한 길, placement = 모니터 맞추기), 창 루트 뷰 CommanderWindow
 ├── tabs/            작업공간 탭 — 탭줄·끌기·고스트 (mod.rs 의 표)
 ├── ui/              타이틀바·창 조절 단추·도구줄·사이드바·본문, 크롬 치수(chrome.rs)
+├── dev_automation/  개발용 자동화 채널 (디버그 빌드 전용 — 격리 실행 가상 입력·가상 커서·캡처)
 ├── workspace.rs     작업공간 모델·저장소 (Global)
 ├── platform.rs      OS 별 façade (화면 공간 변환, 창 옮기기·클로킹, 화면에 보이는지)
 ├── theme.rs         팔레트 → Kit 토큰
 └── assets.rs        앱 아이콘 (assets/icons)
 .claude/skills/handoff/   윈도우 ↔ 맥 확인 요청·결과 우편함 (/handoff, scripts/handoff.py)
+.claude/skills/run-app/   격리 실행·가상 입력으로 앱 확인 (/run-app)
 scripts/
 ├── git-hooks/       pre-commit 훅 (core.hooksPath)
 ├── precommit.ps1    커밋 관문 (Windows) — precommit.sh 는 macOS 짝
 ├── check-mac.ps1    macOS 대상 교차 타입 체크 — check-windows.sh 는 macOS 에서 Windows 대상
 ├── cross-check/     교차 체크용 가짜 C 도구
-└── drive.ps1        검증 드라이버 (창에 마우스·키 메시지 보내기, 캡처)
+├── launch.ps1·ctl.ps1   격리 실행 — 자동화 인스턴스 띄우기·가상 입력 (맥 .sh) — /run-app
+└── drive.ps1        OS 경로 검증 드라이버 (창에 마우스·키 메시지 보내기, 캡처)
 ```
 
 ## 기술 스택·빌드
@@ -235,20 +238,32 @@ scripts/
 
 ## 앱 실행·검증
 
+**기본은 격리 실행 — `/run-app` 스킬**([`.claude/skills/run-app`](.claude/skills/run-app/SKILL.md)). 디버그 빌드를 자동화 인스턴스로
+띄우고(`scripts/launch.ps1`, 맥 `launch.sh`) 가상 입력(`scripts/ctl.ps1`, 맥 `ctl.sh`)으로 조작한다 — 앱 안 자동화 채널
+([`src/dev_automation`](src/dev_automation/mod.rs))이 GPUI 에 이벤트를 직접 넣어 **사용자의 진짜 커서·키보드·포커스를 건드리지 않고**,
+창이 가려져 있어도 찍힌다. 탭 끌기(떼어 내기 `drag`, 탭 하나짜리 창 합치기 `sdrag`)도 이 길로 시험한다.
+
 ```powershell
 cargo build
-Start-Process target\debug\PicellCommander.exe
+.\scripts\launch.ps1
+.\scripts\ctl.ps1 -Batch "drag 616 24 -300 400 16", "windows", "shot C:\....png"
+```
+
+- 자동화 채널은 디버그 빌드 + `COMMANDER_AUTOMATION` 일 때만 켜진다 — 릴리스에는 코드가 없다. 접속 파일·앱 출력은 격리 폴더
+  (`<target>/automation-data`).
+- **OS 가 처리하는 것은 가상 입력이 닿지 않는다** — 타이틀바 끌기로 창 이동, 캡션 단추, 진짜 마우스 캡처. 이것만 아래 OS 경로로 본다.
+
+### OS 경로 — `scripts/drive.ps1` (Windows)
+
+창에 마우스 메시지를 직접 보낸다(PostMessage) — 진짜 커서는 안 움직이지만 GPUI 의 `SetCapture` 등 OS 경로를 탄다.
+
+```powershell
 .\scripts\drive.ps1 list                         # 창 핸들·위치
 .\scripts\drive.ps1 down <hwnd> 400 24           # 탭 누르기 (창 내용 좌표)
 .\scripts\drive.ps1 move <hwnd> 400 24 -300 400  # 창 밖으로 끌기
-.\scripts\drive.ps1 shot out.png                 # 고스트(항상 위)까지 화면 캡처
 .\scripts\drive.ps1 up <hwnd> -300 400           # 놓기 → 새 창
 ```
 
-- 드라이버는 진짜 커서를 움직이지 않는다. 다만 누름을 받은 창이 **진짜 마우스를 캡처**하므로, 시험 중 사용자가 마우스를
-  움직이면 끌기가 그 자리에서 끝난다(단추 안 눌린 이동 = 놓친 뗌으로 처리).
-- 같은 이유로 **창 끌기(탭 하나뿐인 창) 시험은 끌리는 창이 진짜 커서 밑을 지나지 않는 경로로** 한다 — 창이 커서 밑으로 옮겨지면
-  Windows 가 단추 상태를 담은 합성 이동을 보내는데, 진짜 단추는 안 눌려 있어 끌기가 끝난다(실제 끌기에서는 단추가 눌려 있어 괜찮다).
-- 앱이 여러 개 떠 있으면 `$env:PC_PID` 로 조작할 프로세스를 고른다.
-- 끌기 판정은 실제 OS 경로(마우스 캡처·창 이동·클로킹)를 타야 의미가 있다 — 앱 안 가상 입력으로 대신하지 않는다.
-- 창이 가려져 있으면 `shot` 대신 `pshot <hwnd>`(PrintWindow).
+- 누름을 받은 창이 **진짜 마우스를 캡처**하므로, 시험 중 사용자가 마우스를 움직이면 끌기가 그 자리에서 끝난다(단추 안 눌린 이동 =
+  놓친 뗌으로 처리). 같은 이유로 **창 끌기(탭 하나뿐인 창) 시험은 끌리는 창이 진짜 커서 밑을 지나지 않는 경로로** 한다.
+- 앱이 여러 개 떠 있으면 `$env:PC_PID` 로 조작할 프로세스를 고른다. 창이 가려져 있으면 `shot` 대신 `pshot <hwnd>`(PrintWindow).

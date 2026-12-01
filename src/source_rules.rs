@@ -64,7 +64,8 @@ const RULES: &[Rule] = &[
         // `Hsla { .. }` 은 구조체 리터럴 자리만(대입·인자·줄 첫머리·return) — `-> Hsla {` 함수 본문은 아니다.
         pattern: r"(?m)\b(?:rgb|rgba|hsla)\(\s*(?:0x|\d)|(?:^|[=(,{]|\breturn)\s*Hsla\s*\{",
         applies: |path| path != "theme.rs",
-        allowed: &[],
+        // 자동화 가상 커서의 파랑·흰 채움 — 테마와 무관한 "누가 조작 중인가" 표지(개발 빌드 전용).
+        allowed: &[("dev_automation/cursor.rs", 2)],
     },
     Rule {
         name: "글자 크기 직접 지정",
@@ -158,7 +159,8 @@ const RULES: &[Rule] = &[
         name: "OS API 를 façade 밖에서",
         fix: "규칙 12 — Win32·AppKit·창 핸들은 platform.rs 의 façade 뒤에만. 필요한 일을 platform 에 함수로 더한다",
         pattern: r"\bwindows::Win32\b|\bobjc2::|\braw_window_handle::",
-        applies: |path| path != "platform.rs",
+        // 자동화 채널(개발 빌드 전용)의 캡처·포커스 가드는 그 자체가 OS 경계 모듈이다 — 앱 코드가 쓰는 façade 와 섞지 않는다.
+        applies: |path| !matches!(path, "platform.rs" | "dev_automation/capture.rs" | "dev_automation/focus_guard.rs"),
         allowed: &[],
     },
     Rule {
