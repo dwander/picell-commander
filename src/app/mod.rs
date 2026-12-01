@@ -6,6 +6,7 @@ mod placement;
 pub use commander_window::CommanderWindow;
 pub use placement::{Placement, fit};
 
+use crate::platform;
 use crate::tabs::{TabList, drag, hosts};
 use crate::ui::chrome;
 use crate::workspace::{WorkspaceId, WorkspaceStore};
@@ -55,6 +56,11 @@ pub fn open_window(placement: Option<Placement>, tabs: Vec<WorkspaceId>, cx: &mu
             (fitted.bounds, fitted.display, Some(fitted.origin))
         }
     };
+    // 자동화 인스턴스(가상 입력 시험)는 사용자가 쓰던 창 앞으로 튀어나와 포커스를 뺏지 않는다.
+    let focus = !crate::dev_automation::enabled();
+    // GPUI 가 다른 자리에 연 뒤 옮기는 창은 숨긴 채 열고, 자리를 잡은 뒤 보인다 — 안 그러면 연 자리에 한두 프레임 보인다.
+    // 보이기는 활성화로 하므로 포커스를 뺏지 않는 자동화 인스턴스는 그대로 보이며 연다.
+    let reveal_after_move = platform::OPENS_ELSEWHERE_THEN_MOVES && exact_origin.is_some() && focus;
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         display_id,
@@ -66,14 +72,18 @@ pub fn open_window(placement: Option<Placement>, tabs: Vec<WorkspaceId>, cx: &mu
         }),
         // 타이틀바 끌기를 앱이 맡는다(macOS) — 안 그러면 AppKit 이 탭 누름까지 창 끌기로 가져간다.
         app_owns_titlebar_drag: true,
-        // 자동화 인스턴스(가상 입력 시험)는 사용자가 쓰던 창 앞으로 튀어나와 포커스를 뺏지 않는다.
-        focus: !crate::dev_automation::enabled(),
+        focus,
+        show: !reveal_after_move,
         ..Default::default()
     };
     cx.open_window(options, move |window, cx| {
         // GPUI 의 창 열기 자리는 Windows 에서 작업 영역 기준이라 작업 표시줄·테두리만큼 어긋난다 — 첫 그림 전에 바로잡는다.
         if let Some(origin) = exact_origin {
-            crate::platform::move_window(window, origin, cx);
+            platform::move_window(window, origin, cx);
+        }
+        if reveal_after_move {
+            // 옮기기와 같은 줄에 뒤따라 예약된다 — 자리를 잡은 다음에 보인다.
+            window.activate_window();
         }
         let active = tabs.first().copied();
         let list = cx.new(|_| TabList::new(tabs, active));

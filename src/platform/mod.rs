@@ -52,6 +52,11 @@ pub fn gpui_display_at(point: Point<Pixels>, cx: &App) -> Option<DisplayId> {
     imp::gpui_display_at(point, cx)
 }
 
+/// 놓은 자리에 여는 창을 GPUI 가 다른 자리(주 모니터 가운데)에 연 뒤 [`move_window`] 로 옮기는가 — macOS
+/// ([`gpui_display_at`] 이 모니터를 고르지 못한다). 그러면 연 자리에 창이 한두 프레임 보였다가 옮겨지므로
+/// [`crate::app::open_window`] 가 숨긴 채 열고 옮긴 뒤 보인다. Windows 는 처음부터 그 모니터의 그 자리 근처에 연다.
+pub const OPENS_ELSEWHERE_THEN_MOVES: bool = cfg_select! { target_os = "macos" => true, _ => false };
+
 /// 창 내용의 왼쪽 위를 화면 공간 `origin` 에 둔다(크기는 그대로).
 ///
 /// GPUI 의 `set_bounds` 는 Windows 에서 위 테두리만큼(4px) 어긋나고 macOS 에서는 화면 기준이라, 창을 직접 옮긴다.

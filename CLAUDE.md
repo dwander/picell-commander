@@ -193,6 +193,9 @@ Kit 기본 아이콘(`IconName::WindowClose` 등)은 그대로 쓴다.
 - 창 크기가 먼저 바뀌고 새 프레임이 뒤에 온다 — 내용을 따라 크기가 바뀌는 창은 `set_bounds_with_frame`(포크 API).
 - draw 중 `cx.notify()` 는 버려진다 — 측정 canvas 에서 변화를 감지했으면 `window.on_next_frame` 으로 예약.
 
+### 창 (macOS)
+- GPUI 는 놓은 자리에 여는 창을 주 모니터에 연 뒤 옮긴다 — 숨긴 채 열고 옮긴 뒤 보인다(`platform::OPENS_ELSEWHERE_THEN_MOVES`).
+
 ---
 
 ## 포크 (`../gpui-fast`, `../gpui-component`)
