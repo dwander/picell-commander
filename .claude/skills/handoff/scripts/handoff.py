@@ -2,8 +2,8 @@
 """윈도우 ↔ 맥 핸드오프 우편함 — 같은 작업 폴더(맥은 SMB 로 연다)의 .claude/handoff/ 로 확인 요청과 결과를 주고받는다.
 
   handoff.py whoami                     이 쪽 이름 (win | mac)
-  handoff.py new "<제목>"               상대에게 보낼 노트를 템플릿으로 만든다 (state=requested) — 경로를 찍는다
-  handoff.py set <to-mac|to-win> <state>  노트 상태를 바꾼다: working | done | failed | requested
+  handoff.py new "<제목>"               상대에게 보낼 노트를 템플릿으로 만든다 (state=draft — 상대 감시는 아직 모른다)
+  handoff.py set <to-mac|to-win> <state>  노트 상태를 바꾼다: requested(보내기) | working | done | failed
   handoff.py close <to-mac|to-win>      다 읽은 노트를 지운다 (보낸 쪽이 결과를 반영한 뒤)
   handoff.py status                     노트와 상대 감시 상태를 보여 준다
   handoff.py watch [--interval 초]      감시 — 상태가 바뀔 때만 한 줄씩 찍는다 (Monitor 도구로 돌린다)
@@ -31,7 +31,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 BOX = ROOT / ".claude" / "handoff"
-STATES = ("requested", "working", "done", "failed")
+# draft: 보내는 쪽이 채우는 중 — 감시가 무시한다(빈 템플릿을 상대가 집어 가지 않게). requested 로 바꾸면 보낸 것이다.
+STATES = ("draft", "requested", "working", "done", "failed")
 # 상대 감시가 살아 있다고 볼 심장 박동 나이(초). 감시 간격보다 넉넉히 — SMB 지연·시계 차이를 견딘다.
 PEER_FRESH_SECS = 30.0
 STAMP = re.compile(r"^<!-- handoff (?P<attrs>.*?) -->\s*$")
@@ -115,13 +116,13 @@ def cmd_new(title: str) -> None:
     me = whoami()
     path = note_path(f"to-{peer_of(me)}")
     existing = read_note(path)
-    if existing and existing[0].get("state") in ("requested", "working"):
+    if existing and existing[0].get("state") in ("draft", "requested", "working"):
         raise SystemExit(f"상대가 아직 끝내지 않은 노트가 있다({existing[0].get('state')}): {path} — 끝나길 기다리거나 사용자에게 묻는다")
     stamp = {
         "id": datetime.now().strftime("%Y%m%d-%H%M%S"),
         "from": me,
         "to": peer_of(me),
-        "state": "requested",
+        "state": "draft",
         "head": git_head(),
         "updated": now(),
     }

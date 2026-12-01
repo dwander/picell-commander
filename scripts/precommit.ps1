@@ -9,6 +9,8 @@
 #
 # 1~4 는 코드(.rs·Cargo·.cargo)가 바뀐 커밋에서만 돈다. 앱 실행 확인·사용자 확인은 여기 없다(CLAUDE.md 그대로).
 $ErrorActionPreference = 'Stop'
+# 훅은 Git Bash 가 띄운다 — 콘솔 기본 코드 페이지(cp949)로 내보내면 한글이 깨진다.
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
