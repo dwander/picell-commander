@@ -63,7 +63,7 @@
 | `ui` | 화면 조각(도구줄·사이드바·본문), 테마 |
 | `app` | 앱 진입점, 창 열기·닫기, 창 루트 |
 | `workspace` | 작업공간 모델 |
-| `platform` | OS 별 façade (`src/platform.rs`) |
+| `platform` | OS 별 façade (`src/platform/`) |
 | `build` | Cargo.toml, 툴체인, 스크립트 |
 | `docs` | 문서 |
 
@@ -108,7 +108,7 @@
 ### 규칙 11: 설정/불변 구조체는 `..Default::default()` 갱신 문법
 
 ### 규칙 12: 크로스 OS — Windows·macOS 동시 지원 (강제)
-- 플랫폼 분기는 `#[cfg(target_os = "…")]` 로만, **façade 뒤에** 둔다 — 호출부는 cfg 를 모른다(선례 [`platform.rs`](src/platform.rs)).
+- 플랫폼 분기는 `#[cfg(target_os = "…")]` 로만, **façade 뒤에** 둔다 — 호출부는 cfg 를 모른다(선례 [`platform`](src/platform/mod.rs) — `mod.rs` façade + OS 마다 한 파일).
 - 값 하나가 OS 마다 갈리면 `cfg!(…)` 상수나 `cfg_select!` (선례 [`ui::chrome`](src/ui/chrome.rs)).
 - 한쪽 OS 만 쓰는 의존성은 `Cargo.toml` 대상별 칸에 (`unused_dependencies = "deny"`).
 - 한쪽 전용 코드의 `dead_code` 는 `expect(dead_code, reason = …)` 로 — `allow` 금지.
@@ -146,13 +146,17 @@ Kit 기본 아이콘(`IconName::WindowClose` 등)은 그대로 쓴다.
 - **탭 목록은 놓을 때(`commit`)만 바뀐다.** 끄는 동안은 미리보기(`TabDrag::preview`)만 — 그래서 Esc 로 언제든 되돌린다.
 - **탭줄 위의 요소는 `occlude()`** — 안 그러면 뒤에 깔린 창 끌기 자리(`WindowControlArea::Drag`)가 잡혀 Windows 가 HTCAPTION 으로
   마우스를 가져간다. 빈 자리는 일부러 가리지 않는다(창 끌기·두 번 눌러 최대화).
-- **창 감추기는 클로킹**([`platform::set_cloaked`](src/platform.rs)) — 숨기거나 닫으면 마우스 캡처가 끊겨 끌기가 멈춘다.
-- **창 사이 위치는 화면 공간으로 견준다**([`platform`](src/platform.rs) 모듈 문서) — GPUI 창 좌표는 Windows 에서 창마다 배율로
+- **창 감추기는 클로킹**([`platform::set_cloaked`](src/platform/mod.rs)) — 숨기거나 닫으면 마우스 캡처가 끊겨 끌기가 멈춘다.
+- **창 사이 위치는 화면 공간으로 견준다**([`platform`](src/platform/mod.rs) 모듈 문서) — GPUI 창 좌표는 Windows 에서 창마다 배율로
   나눈 값이라 배율이 다른 모니터의 창끼리 견줄 수 없다. 커서·창 원점은 `platform::to_screen` 으로 옮기고, 그 창의 논리 px 로
   되돌릴 땐 그 창의 배율로 나눈다(`drag::StripHit::local`).
 - **창을 옮길 땐 `platform::move_window`**, 새 창을 열 땐 `app::open_window(Some(Placement))` — GPUI `set_bounds` 는 위 테두리만큼(4px),
-  창 열기 자리는 작업 영역 기준이라 작업 표시줄만큼 어긋난다. 새 창은 놓은 자리가 있는 모니터를 골라 작업 영역 안으로 당겨 연다
-  ([`app::placement`](src/app/placement.rs)) — GPUI 는 가운데가 그 모니터 밖인 자리를 버리고 가운데에 기본 크기로 연다.
+  창 열기 자리는 작업 영역 기준이라 작업 표시줄만큼 어긋난다. 새 창은 놓은 자리(`Placement::anchor` = 커서)가 있는 모니터를 골라
+  작업 영역 안으로 당겨 연다([`app::placement`](src/app/placement.rs)) — GPUI 는 가운데가 그 모니터 밖인 자리를 버리고 가운데에 기본
+  크기로 연다. 창 왼쪽 위로 모니터를 고르면 경계 근처에 놓을 때 옆 모니터에 열린다.
+- **macOS 는 앱이 옮긴 창을 AppKit 이 되민다** — 창이 두 디스플레이에 걸치면 WindowServer 이동 이벤트를 받은 AppKit 이 창을 원래 화면
+  쪽에 다시 맞춘다(`_setFrame:fromAdjustmentToScreen:`). 탭 끌기로 모니터를 넘을 때 창·고스트가 튀며 깜빡였다. `platform::move_window`
+  가 요청 직후(300ms) 그런 이동을 그 자리에서 되돌린다(macOS `hold`) — 창을 옮기는 다른 길을 만들지 않는다.
 - **탭이 많으면 크롬처럼 고르게 줄어든다** — 바닥 폭(`TAB_FLOOR_W`)까지, 좁으면 아이콘만(고른 탭은 닫기 단추만), 그래도 넘치면
   탭 자리 끝에서 자른다. [+] 단추와 창 끌기 자리·창 조절 단추는 늘 남는다.
 - 끌기는 원래 창이 닫히면(`drag::window_closed`) 걷고, 원래 창이 활성을 잃으면(다른 앱 전환 — 마우스 캡처가 풀린다) 취소한다.
@@ -220,7 +224,7 @@ src/
 ├── ui/              타이틀바·창 조절 단추·도구줄·사이드바·본문, 크롬 치수(chrome.rs)
 ├── dev_automation/  개발용 자동화 채널 (디버그 빌드 전용 — 격리 실행 가상 입력·가상 커서·캡처)
 ├── workspace.rs     작업공간 모델·저장소 (Global)
-├── platform.rs      OS 별 façade (화면 공간 변환, 창 옮기기·클로킹, 화면에 보이는지)
+├── platform/        OS 별 façade — mod.rs(공통 함수) + windows.rs·macos.rs·other.rs (화면 공간 변환, 창 옮기기·클로킹, 화면에 보이는지)
 ├── theme.rs         팔레트 → Kit 토큰
 └── assets.rs        앱 아이콘 (assets/icons)
 .claude/skills/handoff/   윈도우 ↔ 맥 확인 요청·결과 우편함 (/handoff, scripts/handoff.py)

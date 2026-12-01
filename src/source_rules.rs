@@ -90,7 +90,7 @@ const RULES: &[Rule] = &[
     },
     Rule {
         name: "런타임 cfg!(target_os)",
-        fix: "규칙 12 — OS 분기는 `#[cfg(target_os)]` 로 façade(platform.rs) 뒤에, 값 하나면 `cfg_select!` 상수로 — 이름은 \
+        fix: "규칙 12 — OS 분기는 `#[cfg(target_os)]` 로 façade(platform/) 뒤에, 값 하나면 `cfg_select!` 상수로 — 이름은 \
               OS 가 아니라 할 수 있는 일로(`chrome::DRAWS_WINDOW_CONTROLS` 처럼). 런타임 `cfg!` 는 호출부에 OS 가 샌다",
         pattern: r"cfg!\(\s*(?:not\(\s*)?target_os",
         applies: |_| true,
@@ -157,10 +157,10 @@ const RULES: &[Rule] = &[
     // ── 탭 시스템·창 관문 (CLAUDE.md "탭 시스템") ──
     Rule {
         name: "OS API 를 façade 밖에서",
-        fix: "규칙 12 — Win32·AppKit·창 핸들은 platform.rs 의 façade 뒤에만. 필요한 일을 platform 에 함수로 더한다",
+        fix: "규칙 12 — Win32·AppKit·창 핸들은 platform/ 의 façade 뒤에만. 필요한 일을 platform 에 함수로 더한다",
         pattern: r"\bwindows::Win32\b|\bobjc2::|\braw_window_handle::",
         // 자동화 채널(개발 빌드 전용)의 캡처·포커스 가드는 그 자체가 OS 경계 모듈이다 — 앱 코드가 쓰는 façade 와 섞지 않는다.
-        applies: |path| !matches!(path, "platform.rs" | "dev_automation/capture.rs" | "dev_automation/focus_guard.rs"),
+        applies: |path| !(path.starts_with("platform/") || matches!(path, "dev_automation/capture.rs" | "dev_automation/focus_guard.rs")),
         allowed: &[],
     },
     Rule {
@@ -176,7 +176,7 @@ const RULES: &[Rule] = &[
         fix: "관문 — `platform::move_window(window, 화면 공간 원점, cx)`. GPUI `set_bounds` 는 Windows 에서 위 테두리만큼(4px) \
               어긋나고 배율이 다른 모니터에서 좌표가 맞지 않는다",
         pattern: r"\.set_bounds(?:_with_frame)?\(",
-        applies: |path| path != "platform.rs",
+        applies: |path| !path.starts_with("platform/"),
         allowed: &[],
     },
     Rule {
@@ -184,7 +184,7 @@ const RULES: &[Rule] = &[
         fix: "관문 — 창 사이 위치는 화면 공간으로 견준다: `platform::to_screen(window, 점)`. `bounds().origin` 은 Windows 에서 \
               창마다 배율로 나눈 값이라 다른 창과 견줄 수 없다",
         pattern: r"\.bounds\(\)\s*\.origin",
-        applies: |path| path != "platform.rs",
+        applies: |path| !path.starts_with("platform/"),
         allowed: &[],
     },
     Rule {

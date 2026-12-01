@@ -541,7 +541,7 @@ fn commit(session: &Session, cursor: Point<Pixels>, window: &mut Window, cx: &mu
                 let body = point(px(geometry.left), px(TAB_TOP));
                 let scale = platform::display_scale_at(cursor);
                 let origin = cursor - (session.grab + body) * scale;
-                match crate::app::open_window(Some(Placement { origin, size }), vec![session.tab], cx) {
+                match crate::app::open_window(Some(Placement { origin, size, anchor: cursor }), vec![session.tab], cx) {
                     Ok(()) => super::remove_tab(&source, session.tab, window, cx),
                     // 새 창을 못 열었으면 탭은 원래 창에 그대로 둔다 — 탭이 사라지지 않게.
                     Err(error) => {

@@ -13,6 +13,9 @@ use gpui::{App, Bounds, DisplayId, Pixels, Point, Size, point, px};
 pub struct Placement {
     pub origin: Point<Pixels>,
     pub size: Size<Pixels>,
+    /// 모니터를 고르는 점(화면 공간) — 탭을 놓은 자리(커서). 왼쪽 위로 고르면 모니터 경계 근처에 놓을 때 창이 옆 모니터에
+    /// 열렸다(주 모니터 왼쪽 끝에 놓았는데 왼쪽 보조 모니터에 열림, 맥 세션 실측).
+    pub anchor: Point<Pixels>,
 }
 
 /// 창을 열 자리를 모니터에 맞춘 결과.
@@ -25,15 +28,15 @@ pub struct Fitted {
 }
 
 pub fn fit(placement: Placement, cx: &App) -> Fitted {
-    let scale = platform::display_scale_at(placement.origin);
+    let scale = platform::display_scale_at(placement.anchor);
     let (w, h) = (placement.size.width.as_f32() * scale, placement.size.height.as_f32() * scale);
-    // 작업 영역(작업 표시줄·메뉴 막대·Dock 뺀 자리) 안에서 시작하고 가운데가 그 안에 들게 — 탭줄을 잡을 수 없는 화면 위 밖에
-    // 열리지 않게 하고, GPUI 가 자리를 버리지 않게 한다.
-    let origin = match platform::work_area_at(placement.origin) {
+    // 놓은 자리가 있는 모니터의 작업 영역(작업 표시줄·메뉴 막대·Dock 뺀 자리) 안에서 시작하고 가운데가 그 안에 들게 — 탭줄을
+    // 잡을 수 없는 화면 위 밖에 열리지 않게 하고, GPUI 가 자리를 버리지 않게 한다.
+    let origin = match platform::work_area_at(placement.anchor) {
         Some(area) => clamp_into(placement.origin, (w, h), area),
         None => placement.origin,
     };
-    let display = platform::gpui_display_at(origin, cx);
+    let display = platform::gpui_display_at(placement.anchor, cx);
     let bounds = match display {
         Some(_) => Bounds::new(origin / scale, placement.size),
         None => Bounds::centered(None, placement.size, cx),

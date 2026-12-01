@@ -40,7 +40,7 @@ pub fn open(
     let window_size = size(px(tab_width + 2.0 * PAD), px(TAB_H + 2.0 * PAD));
     // 커서가 있는 모니터에 연다 — 화면 가장자리에서 GPUI 가 자리를 버리지 않게 모니터 안으로 당긴 자리로 열고,
     // 연 뒤에 정확한 자리(화면 밖으로 조금 나가도 된다)로 옮긴다.
-    let fitted = crate::app::fit(Placement { origin, size: window_size }, cx);
+    let fitted = crate::app::fit(Placement { origin, size: window_size, anchor: cursor }, cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(fitted.bounds)),
         display_id: fitted.display,
@@ -55,7 +55,7 @@ pub fn open(
         ..Default::default()
     };
     cx.open_window(options, move |window, cx| {
-        platform::set_click_through(window);
+        platform::set_overlay(window);
         platform::move_window(window, origin, cx);
         cx.new(|_| GhostTab { title, tab_width })
     })

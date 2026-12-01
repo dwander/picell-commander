@@ -100,4 +100,12 @@ kill <launch 가 출력한 pid>
   드러낸다: `osascript -e 'tell application "System Events" to tell (first process whose unix id is <pid>) to set position of window 1 to {0, 107}'`
 - 포커스 가드는 **앱 단위**다 — 명령 실행 중에 우리 앱이 활성화되면 직전 앱을 다시 활성화한다. 시작할 때의 앱 활성화도
   자동화 모드에선 건너뛴다 — ⌘Q 는 안 먹고, 종료는 `kill` 로 한다.
-- `drive.ps1` 은 Windows 전용이다.
+- `drive.ps1` 은 Windows 전용이다. 맥에서 OS 경로(진짜 마우스 캡처·창 이동·디스플레이 넘나들기)는 `cliclick`(진짜 커서를
+  움직인다 — 사용자에게 먼저 알린다)으로 본다. 함정(맥 세션 실측):
+  - `-` 로 시작하는 좌표는 **상대값**이다 — 왼쪽 보조 모니터 같은 음수 절대 좌표는 `dm:=-40,=300` 처럼 `=` 를 붙인다.
+  - `kp:esc` 는 앱에 키 이벤트로 오지 않는다 — Esc 는 `osascript -e 'tell application "System Events" to key code 53'`.
+  - `du:` 가 가끔 나가지 않아 OS 가 단추를 눌린 채로 본다(앱이 뗌을 놓친 것처럼 보인다) — `NSEvent.pressedMouseButtons` 로 확인하고 다시 뗀다.
+  - 명령 하나에 `dm:` 을 몰아 보내면 걸음마다 ~220ms 걸린다 — 손 속도로 끌려면 걸음마다 따로 부른다.
+  - 화면 아래 끝(Dock)을 누르지 않게 창 안쪽 좌표를 계산해 쓴다.
+  - 창 프레임 기록은 `CGWindowListCreateDescriptionFromArray`(창 ID 를 `CFArrayCreate` 원시 값 배열로)로 5ms 간격까지 된다 —
+    `CGWindowListCopyWindowInfo` 전체 조회는 한 번에 ~10ms.
