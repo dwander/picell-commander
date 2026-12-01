@@ -196,7 +196,7 @@ pub fn press(
     let press = Press {
         window: window.window_handle().window_id(),
         tab,
-        down: platform::to_screen(window, position),
+        down: platform::pointer_screen(window, position),
         grab: position - body_origin,
         tab_width,
     };
@@ -207,7 +207,7 @@ pub fn press(
 pub fn handle_mouse_move(event: &MouseMoveEvent, window: &mut Window, cx: &mut App) {
     let me = window.window_handle().window_id();
     let (press, source) = current(cx);
-    let cursor = platform::to_screen(window, event.position);
+    let cursor = platform::pointer_screen(window, event.position);
     if event.pressed_button != Some(MouseButton::Left) {
         // 자동화 인스턴스에는 사용자의 진짜 마우스 이동(단추 안 눌림)이 가상 끌기 사이에 끼어든다 — 끌리는 창이 진짜
         // 커서 밑으로 옮겨질 때도 OS 가 그런 이동을 보낸다. 거기서는 뗌이 늘 명시적으로 오므로 이것으로 끝내지 않는다.
@@ -247,7 +247,7 @@ pub fn handle_mouse_up(event: &MouseUpEvent, window: &mut Window, cx: &mut App) 
     let me = window.window_handle().window_id();
     let (press, source) = current(cx);
     if source == Some(me) {
-        finish(platform::to_screen(window, event.position), window, cx);
+        finish(platform::pointer_screen(window, event.position), window, cx);
         return true;
     }
     if press.is_some_and(|p| p.window == me) {

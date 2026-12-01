@@ -55,6 +55,7 @@ pub fn open(
         ..Default::default()
     };
     cx.open_window(options, move |window, cx| {
+        platform::set_click_through(window);
         platform::move_window(window, origin, cx);
         cx.new(|_| GhostTab { title, tab_width })
     })

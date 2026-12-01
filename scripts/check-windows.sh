@@ -19,9 +19,13 @@ export "CXX_$env_name=$shims/fake-cc.sh"
 export "AR_$env_name=$shims/fake-ar.sh"
 # gpui 빌드 스크립트가 embed-resource 로 Windows 매니페스트를 넣는다 — 없으면 x86_64-w64-mingw32-windres 를 찾다 멈춘다.
 export "RC_$env_name=$shims/fake-windres.sh"
+# gpui_windows 는 debug-assertions 를 꺼 둬서(Cargo.toml — 창 생성 지연) 빌드 스크립트가 미리 컴파일한 셰이더를 만든다 —
+# 맥에는 fxc 가 없으니 빈 헤더만 쓰는 가짜를 준다(check 는 셰이더 바이트를 쓰지 않는다). 맥 세션 실측.
+export GPUI_FXC_PATH="$shims/fake-fxc.sh"
 
 cd "$root" || exit 1
-build_root="$root/target/$target"
+# 맥은 CARGO_TARGET_DIR(로컬)에 빌드한다 — 빈 파일 채우기가 그 경로를 봐야 한다.
+build_root="${CARGO_TARGET_DIR:-$root/target}/$target"
 for attempt in 1 2 3; do
   log="$(mktemp)"
   cargo check --target "$target" "$@" 2>&1 | tee "$log"

@@ -200,9 +200,14 @@ Kit 기본 아이콘(`IconName::WindowClose` 등)은 그대로 쓴다.
   | 패치 | 위치 | 이유 |
   |---|---|---|
   | `WindowKind::PopUp` 를 `WS_POPUP` 으로 | `gpui_windows/src/window.rs` | 스타일 0(`WS_OVERLAPPED`)이면 Windows 가 캡션 틀로 올려 DWM 이 둥근 모서리·테두리를 그린다 — 투명 고스트 창에 틀이 보였다 |
+  | 타이틀바 없는 `PopUp` 을 `Borderless` 로 | `gpui_macos/src/window.rs` | `Titled` 패널이라 WindowServer 가 테두리·둥근 모서리를 그렸다(위 패치의 맥 짝, 맥 세션 실측) |
+- 벤더 패치: `vendor/accesskit_macos`(`[patch.crates-io]`) — 창을 닫을 때 KVO 가 바꾼 isa 를 되돌려 터치바 Mac 에서
+  `NSRangeException` 으로 죽던 것(picell-gpui 와 같은 패치, 맥에서 빈 창 합치기 때 실측). 사유는 그 폴더의 `README.picell.md`.
 - 포크를 고치지 않고 앱에서 푼 것:
   - 디버그 빌드의 셰이더 런타임 컴파일(창 하나에 ~0.9초) → `Cargo.toml` 의 `[profile.dev.package.gpui_windows] debug-assertions = false`
-  - `set_bounds` 의 4px 어긋남·창 열기 자리의 작업 영역 기준 → `platform::move_window`(창 틀을 재서 `SetWindowPos`)
+  - `set_bounds` 의 4px 어긋남·창 열기 자리의 작업 영역 기준 → `platform::move_window`(Windows 창 틀을 재서 `SetWindowPos`,
+    macOS `setFrameTopLeftPoint:`)
+  - macOS GPUI 창·모니터 좌표가 화면마다 원점이 다른 것 → `platform` 이 NSWindow·NSScreen 프레임과 `NSEvent.mouseLocation` 을 직접 읽는다
   - Windows 에서 비어 있는 `window_stack` → `tabs::hosts` 가 활성화 순서를 센다
 
 ## 프로젝트 구조

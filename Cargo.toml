@@ -52,10 +52,17 @@ windows = { version = "0.62", features = [
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 # 자동화 포커스 가드(src/dev_automation/focus_guard.rs) — 앱 활성화 알림을 구독해 직전 앱으로 돌려준다.
+# NSGeometry — platform.rs 가 NSWindow·NSScreen 프레임(NSRect)과 커서 자리(NSPoint)를 직접 읽는다.
 # gpui_macos 가 이미 쓰는 버전이라 컴파일을 공유한다. 필요한 클래스만 피처로 켠다.
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSDictionary", "NSNotification", "NSString", "block2"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSDictionary", "NSGeometry", "NSNotification", "NSString", "block2"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSEvent", "NSRunningApplication", "NSWorkspace", "libc", "block2"] }
 block2 = "0.6"
+
+# accesskit_macos 0.26.3: 창을 닫을 때 SubclassingAdapter 가 KVO 가 덮어쓴 contentView isa 를 조건 없이 되돌려,
+# 터치바 달린 Mac 에서 NSRangeException(_NSTouchBarFinderObservation) 으로 앱이 죽는다 — 맥에서 탭 하나짜리 창을 합칠 때
+# (빈 창이 닫힐 때) 실측. picell-gpui 의 벤더 패치를 그대로 쓴다 — 사유·재벤더링 절차는 vendor/accesskit_macos/README.picell.md.
+[patch.crates-io]
+accesskit_macos = { path = "vendor/accesskit_macos" }
 
 [profile.dev]
 opt-level = 0
