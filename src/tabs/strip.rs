@@ -4,7 +4,7 @@
 //! 자리를 그 창을 그리지 않고 계산해야 하기 때문이다([`super::drag`]). 자리가 바뀐 탭은 미끄러져 간다
 //! ([`SlideSet`]).
 //!
-//! 탭은 [`InteractiveElement::occlude`] 로 타이틀바의 창 끌기 자리에서 빼낸다 — 안 빼면 Windows 가 그 자리를
+//! 탭은 [`occlude`](gpui::InteractiveElement::occlude) 로 타이틀바의 창 끌기 자리에서 빼낸다 — 안 빼면 Windows 가 그 자리를
 //! 제목 표시줄(HTCAPTION)로 판정해 OS 가 마우스를 가져간다. 탭 사이·뒤의 빈 자리는 그대로 창 끌기 자리다.
 //!
 //! 탭이 많으면 크롬처럼 모두 고르게 줄어든다([`StripGeometry::tab_width`]). 좁아지면 이름을 감추고 아이콘만

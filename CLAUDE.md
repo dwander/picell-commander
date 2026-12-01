@@ -33,9 +33,16 @@
 
 ## 커밋 전 체크
 
-- `cargo check`·`cargo clippy --all-targets`·`cargo test` **경고 0**.
-- **반대 OS 교차 체크** `.\scripts\check-mac.ps1` — `cfg(target_os = "macos")` 코드를 맥 없이 타입 검사한다(링크·실행은 못 본다).
+- **기계 관문이 커밋을 막는다** — 클론마다 한 번 `git config core.hooksPath scripts/git-hooks`. 훅이
+  [`scripts/precommit.ps1`](scripts/precommit.ps1)(맥은 `precommit.sh`)을 돌린다: 공백·줄바꿈(`git diff --cached --check`),
+  코드가 바뀐 커밋이면 `cargo clippy --all-targets` 경고 0, `cargo test`(소스 규칙 [`src/source_rules.rs`](src/source_rules.rs) 포함),
+  rustdoc 경고 0(깨진 문서 링크), **반대 OS 교차 체크**(Windows → `check-mac.ps1`, 맥 → `check-windows.sh`, 테스트 구성까지). 1분 안팎.
+  **`--no-verify` 로 건너뛰지 않는다** — 막히면 고친다. 소스 규칙의 허용 목록은 **줄어들기만** 한다(새 예외는 이유 주석과 함께).
+- 새 규칙·관문 함수를 CLAUDE.md 에 적을 때 글자로 판정되면 `source_rules.rs` 에도 더한다 — 글로만 있는 규칙은 되풀이된다.
 - UI 동작이 바뀌었으면 **앱을 띄워 확인**하고([앱 실행·검증](#앱-실행검증)) **사용자 확인을 받은 뒤** 커밋한다.
+- **맥 확인은 OS 차이가 날 수 있는 변경에만** 요청한다 — `cfg(target_os)` 코드, 창 크롬·창 이동·클로킹, 마우스 캡처·끌기,
+  HiDPI 배율, 단축키·IME, 경로. 요청·결과 주고받기는 `/handoff` 스킬([`.claude/skills/handoff`](.claude/skills/handoff/SKILL.md)) —
+  맥은 이 폴더를 SMB 로(`/Volumes/projects/picell-commander`) 열어 같은 작업 트리를 보고, 양쪽 세션이 우편함 감시로 서로의 요청·결과를 받아 자동으로 이어 간다.
 - **버그 수정 중에는 중간 커밋 금지** — 해결 확인 후 하나로.
 - 같은 로직/UI 가 2곳 이상 복제되지 않았나(규칙 4·5), 순수 로직에 `Window`/렌더가 섞이지 않았나(규칙 7).
 - `git diff --check` 로 공백·줄바꿈 사고 확인. 커밋 범위는 `git status --short`·`git diff --stat` 으로 본다.
@@ -210,8 +217,11 @@ src/
 ├── platform.rs      OS 별 façade (화면 공간 변환, 창 옮기기·클로킹, 화면에 보이는지)
 ├── theme.rs         팔레트 → Kit 토큰
 └── assets.rs        앱 아이콘 (assets/icons)
+.claude/skills/handoff/   윈도우 ↔ 맥 확인 요청·결과 우편함 (/handoff, scripts/handoff.py)
 scripts/
-├── check-mac.ps1    macOS 대상 교차 타입 체크
+├── git-hooks/       pre-commit 훅 (core.hooksPath)
+├── precommit.ps1    커밋 관문 (Windows) — precommit.sh 는 macOS 짝
+├── check-mac.ps1    macOS 대상 교차 타입 체크 — check-windows.sh 는 macOS 에서 Windows 대상
 ├── cross-check/     교차 체크용 가짜 C 도구
 └── drive.ps1        검증 드라이버 (창에 마우스·키 메시지 보내기, 캡처)
 ```

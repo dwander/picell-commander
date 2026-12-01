@@ -599,7 +599,7 @@ mod tests {
         let strips = [hit(1, (0.0, 0.0), 1.0, 3)];
         let below = at(400.0, TITLE_BAR_H + 20.0);
         let attached = Over::Strip { window: window(1), insert: Insert { slot: 0, left: 0.0 } };
-        assert!(matches!(retarget(attached, 10.0, 100.0, &strips, below), Over::Strip { .. }));
+        std::assert_matches!(retarget(attached, 10.0, 100.0, &strips, below), Over::Strip { .. });
         // 떨어져 있던 탭은 같은 자리에서 붙지 않는다.
         assert_eq!(retarget(Over::Detached, 10.0, 100.0, &strips, below), Over::Detached);
         let far = at(400.0, TITLE_BAR_H + 200.0);

@@ -9,6 +9,8 @@
 mod app;
 mod assets;
 mod platform;
+#[cfg(test)]
+mod source_rules;
 mod tabs;
 mod theme;
 mod ui;

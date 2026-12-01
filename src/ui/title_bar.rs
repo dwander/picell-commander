@@ -8,7 +8,7 @@
 //! 타이틀바 끌기를 앱에 맡기므로(`app_owns_titlebar_drag`) 누른 뒤 움직이면 `start_window_move` 를 부른다.
 //! 탭·단추는 `occlude` 로 이 층을 가린다.
 
-use super::chrome::{LEADING_INSET, SIDEBAR_TOGGLE_SLOT_W, TITLE_BAR_H};
+use super::chrome::{APP_STARTS_WINDOW_MOVE, DRAWS_WINDOW_CONTROLS, LEADING_INSET, SIDEBAR_TOGGLE_SLOT_W, TITLE_BAR_H};
 use super::icon_button::icon_button;
 use super::window_controls::window_controls;
 use crate::assets::AppIcon;
@@ -74,21 +74,20 @@ pub fn title_bar(
                 .h_full()
                 .child(strip.clone()),
         )
-        .when(cfg!(target_os = "windows"), |bar| {
+        .when(DRAWS_WINDOW_CONTROLS, |bar| {
             bar.child(div().absolute().right_0().top_0().h_full().child(window_controls(window, cx)))
         })
 }
 
 /// 맨 아래 깔린 창 끌기 층.
 fn drag_layer(armed: TitleDragArmed) -> impl IntoElement {
-    let mac = cfg!(target_os = "macos");
     let (on_down, on_move, on_up, on_up_out) = (armed.clone(), armed.clone(), armed.clone(), armed);
     div()
         .id("title-drag")
         .absolute()
         .size_full()
         .window_control_area(WindowControlArea::Drag)
-        .when(mac, |layer| {
+        .when(APP_STARTS_WINDOW_MOVE, |layer| {
             layer
                 .on_mouse_down(MouseButton::Left, move |event, window, _| {
                     if event.click_count >= 2 {

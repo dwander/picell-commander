@@ -1,0 +1,8 @@
+#!/bin/sh
+# 커밋 관문 — Windows 는 scripts/precommit.ps1, macOS 는 scripts/precommit.sh.
+# 설치(클론마다 한 번): git config core.hooksPath scripts/git-hooks
+root="$(git rev-parse --show-toplevel)"
+case "$(uname -s)" in
+  MINGW* | MSYS* | CYGWIN*) exec pwsh -NoProfile -ExecutionPolicy Bypass -File "$root/scripts/precommit.ps1" ;;
+  *) exec "$root/scripts/precommit.sh" ;;
+esac

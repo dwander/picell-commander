@@ -29,6 +29,10 @@ rust-embed = { version = "8.7.2", features = ["include-exclude"] }
 # GPUI 창 → 네이티브 핸들 (창 감추기 façade 가 HWND / NSView 를 거슬러 올라간다).
 raw-window-handle = "0.6"
 
+[dev-dependencies]
+# 소스 규칙 검사(src/source_rules.rs) — 패턴 매칭.
+regex = "1"
+
 [target.'cfg(target_os = "windows")'.dependencies]
 windows = { version = "0.62", features = [
     "Win32_Foundation",

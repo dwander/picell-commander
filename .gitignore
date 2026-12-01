@@ -5,3 +5,9 @@
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
+
+# 윈도우 ↔ 맥 핸드오프 우편함 — 세션끼리 주고받는 임시 노트 (.claude/skills/handoff)
+/.claude/handoff/
+# 개인 설정
+/.claude/settings.local.json
+__pycache__/
