@@ -1,0 +1,244 @@
+# PiCell Commander — 개발 규칙
+
+토탈 커맨더 · 윈도우 탐색기 · 맥 파인더를 엮은 파일 관리자. Rust + GPUI(`../gpui-fast` 포크) + GPUI Kit(`../gpui-component` 포크).
+지금은 **UI 프로토타입** 단계다 — 커스텀 타이틀바, 크롬식 작업공간 탭, 창을 넘나드는 탭 끌기를 실제로 구현해 검증한다.
+사이드바·파일 목록은 목업이다.
+
+코딩 규칙은 `../picell-gpui/CLAUDE.md` 에서 언어 무관 원칙과 GPUI 함정을 가져와 이 앱에 맞게 줄였다. 막히면 그 문서와
+`../picell-gpui/docs/memory/` 를 먼저 본다 — GPUI 를 깊게 다뤄 온 기록이 거기 있다.
+
+---
+
+## 디자인 방향
+
+- **창의적이고 현대적인 UI 를 추구한다.** 참고 앱(토탈 커맨더·탐색기·파인더·크롬)은 "어떻게 동작시키나" 의 레퍼런스이지
+  "어떻게 보이게 하나" 의 레퍼런스가 아니다. "이 앱에서 가장 좋은 모습은 무엇인가" 를 먼저 묻는다.
+- 자유로운 디자인을 하면서도 아래 코딩 규칙(테마 토큰, 하드코딩 금지)은 지킨다.
+
+## 언어 및 소통
+
+- 모든 대화와 커밋 메시지는 **한국어**.
+- 잘못된 방향이면 적극적으로 말린다.
+- 작업을 마친 답변 끝에 **확인하지 못한 것·남은 위험**을 한두 줄 붙인다 — 앱으로 돌려 보지 못한 UI, 반대 OS(교차 체크는
+  타입만 본다), 배율 2.0, 실측 없는 성능. 다 확인했으면 붙이지 않는다.
+
+## 작성 전 3초 체크
+
+새 코드(상수·유틸·컴포넌트)를 쓰기 **직전**에:
+
+1. **비슷한 게 이미 있나?** — `Grep`/`Glob` 으로 찾는다. 넓게 훑어야 하면 `Explore` 에이전트.
+2. **색상/글자 크기인가?** — `cx.theme()` 토큰 / GPUI 텍스트 헬퍼. 인라인 리터럴 금지.
+3. **의미 있는 숫자인가?** — `const` 로.
+4. **크롬 치수인가?** — 타이틀바·탭줄 치수는 [`ui::chrome`](src/ui/chrome.rs)·[`tabs::layout`](src/tabs/layout.rs) 에만 (아래 "탭 시스템").
+
+## 커밋 전 체크
+
+- `cargo check`·`cargo clippy --all-targets`·`cargo test` **경고 0**.
+- **반대 OS 교차 체크** `.\scripts\check-mac.ps1` — `cfg(target_os = "macos")` 코드를 맥 없이 타입 검사한다(링크·실행은 못 본다).
+- UI 동작이 바뀌었으면 **앱을 띄워 확인**하고([앱 실행·검증](#앱-실행검증)) **사용자 확인을 받은 뒤** 커밋한다.
+- **버그 수정 중에는 중간 커밋 금지** — 해결 확인 후 하나로.
+- 같은 로직/UI 가 2곳 이상 복제되지 않았나(규칙 4·5), 순수 로직에 `Window`/렌더가 섞이지 않았나(규칙 7).
+- `git diff --check` 로 공백·줄바꿈 사고 확인. 커밋 범위는 `git status --short`·`git diff --stat` 으로 본다.
+
+## 커밋 메시지
+
+```
+<영역>/<타입>: <한국어 설명>
+
+- 실제 변경
+- 검증 내용
+```
+
+| 영역 | 대상 |
+|---|---|
+| `tabs` | 작업공간 탭·탭 끌기 (`src/tabs/`) |
+| `titlebar` | 커스텀 타이틀바·창 조절 단추 |
+| `ui` | 화면 조각(도구줄·사이드바·본문), 테마 |
+| `app` | 앱 진입점, 창 열기·닫기, 창 루트 |
+| `workspace` | 작업공간 모델 |
+| `platform` | OS 별 façade (`src/platform.rs`) |
+| `build` | Cargo.toml, 툴체인, 스크립트 |
+| `docs` | 문서 |
+
+타입: `feat` `fix` `refactor` `style` `perf` `docs` `chore`. `../gpui-fast` 수정 커밋은 `gpui:` 접두사, `../gpui-component` 는 이 형식.
+
+---
+
+## 코딩 규칙
+
+### 규칙 1: 색상 하드코딩 금지
+`rgb()`·`hsla()`·`rgba()` 인라인 리터럴 금지. `cx.theme()` 토큰을 쓰고, 새 색은 [`theme.rs`](src/theme.rs) 팔레트에만 둔다.
+테마 토큰에서 파생(`.opacity(상수)`)은 된다.
+
+### 규칙 2: 글자 크기 하드코딩 금지
+`.text_xs()`·`.text_sm()`·`.text_base()`·`.text_lg()`. `.text_size(px(13.))` 금지.
+
+### 규칙 3: 매직 넘버 금지
+2회 이상 쓰거나 의미가 불명확한 숫자는 `const`. 자명한 레이아웃 값·Tailwind식 호출(`p_2()`)은 예외.
+
+### 규칙 4·5: 중복 금지 — 2회째에 즉시 추출
+같은 UI 조각·이벤트 처리·상태 시퀀스가 두 번째 나오면 그 자리에서 공통 함수로 뺀다. 차이는 매개변수로 흡수한다.
+(선례: `ui::icon_button`, `tabs::tab_chip::TabChip` — 탭줄과 고스트가 같은 탭 그림을 쓴다, `drag::shown_active` — 탭줄과 본문이 같은 판정을 쓴다)
+
+### 규칙 6: 파일 비대화
+~500줄이면 분리 검토, ~800줄이면 분리. 한 파일에 public 뷰/타입 하나, 파일명 = 타입명 snake_case. 억지 분리는 하지 않는다.
+
+### 규칙 7: UI · 상태 · 로직 분리
+| 레이어 | 형태 | 예 |
+|---|---|---|
+| UI | `struct` + `Render` | `TabStrip`, `CommanderWindow` |
+| 상태 | `Global`, 엔티티 | `WorkspaceStore`, `TabDrag`, `Entity<TabList>` |
+| 로직 | 순수 모듈 (gpui 렌더 의존 없음) | `tabs::layout`, `tabs::tab_list`, `tabs::tween`, `tabs::shape` |
+
+순수 로직은 단위 테스트를 붙인다.
+
+### 규칙 8: Global 은 도메인별로, 서로 직접 참조하지 않는다
+
+### 규칙 9: 새 코드 전에 기존 코드 검색
+
+### 규칙 10: 테마/스타일 중앙화 — 반복 스타일은 렌더 헬퍼로
+
+### 규칙 11: 설정/불변 구조체는 `..Default::default()` 갱신 문법
+
+### 규칙 12: 크로스 OS — Windows·macOS 동시 지원 (강제)
+- 플랫폼 분기는 `#[cfg(target_os = "…")]` 로만, **façade 뒤에** 둔다 — 호출부는 cfg 를 모른다(선례 [`platform.rs`](src/platform.rs)).
+- 값 하나가 OS 마다 갈리면 `cfg!(…)` 상수나 `cfg_select!` (선례 [`ui::chrome`](src/ui/chrome.rs)).
+- 한쪽 OS 만 쓰는 의존성은 `Cargo.toml` 대상별 칸에 (`unused_dependencies = "deny"`).
+- 한쪽 전용 코드의 `dead_code` 는 `expect(dead_code, reason = …)` 로 — `allow` 금지.
+- `cargo check` 는 지금 OS 만 본다 → `scripts\check-mac.ps1`. 교차 체크 통과는 "맥에서 동작 확인" 이 아니다.
+
+### 규칙 13: 버튼은 쉬는 동안에도 버튼으로 보인다
+배경이나 테두리를 둔다. 바탕 없는 아이콘 단추는 관례적인 자리(타이틀바·도구줄 아이콘, 탭 닫기·[+])에만.
+
+### 규칙 14: 아이콘은 앱 자체 에셋으로
+`../lucide-icons/<name>.svg` → `assets/icons/` 복사 → [`AppIcon`](src/assets.rs) 에 변형 추가. Kit 포크에 앱 아이콘을 넣지 않는다.
+Kit 기본 아이콘(`IconName::WindowClose` 등)은 그대로 쓴다.
+
+### 규칙 16: 줄바꿈은 LF — 파일을 통째로 다시 쓰지 않는다
+부분 수정은 `Edit` 로. 스크립트로 고쳤으면 `git diff --stat` 으로 규모를 본다.
+
+### 규칙 17: 액센트로 면을 채우지 않는다
+선택·강조를 `.bg(theme.primary)` 로 칠하지 않는다. 점·선 같은 작은 지시자만 예외.
+
+### 규칙 20: 새 Rust 표현 (툴체인 1.100)
+`Vec::from_fn`, `x.toggle()`, `trim_prefix`, `map_or_default`, `cfg_select!`, 가드 안 `if let` 등 — 상세 표는 `../picell-gpui/CLAUDE.md` 규칙 20.
+
+---
+
+## 탭 시스템 (이 앱의 핵심 — 바꾸기 전에 읽는다)
+
+구조는 [`src/tabs/mod.rs`](src/tabs/mod.rs) 의 표. 지켜야 할 불변식:
+
+- **크롬 치수는 상수로만 정한다.** 탭줄 자리는 창 폭만으로 계산된다([`StripGeometry::for_width`](src/tabs/layout.rs)) —
+  다른 창에서 끄는 탭이 이 창 탭줄을 **그 창을 그리지 않고** 맞추기 때문이다. 타이틀바 요소 크기를 렌더에서 따로 재거나
+  레이아웃 엔진(flex)에 맡기면 판정과 화면이 어긋난다. 새 요소를 타이틀바에 넣으면 [`ui::chrome`](src/ui/chrome.rs) 에 치수를 더하고
+  `StripGeometry` 가 그 자리를 비키게 한다.
+- **탭 끌기는 GPUI 의 `on_drag`/`on_drop` 을 쓰지 않는다.** 누른 창이 마우스를 붙잡아 다른 창엔 이벤트가 안 가므로,
+  [`tabs::drag`](src/tabs/drag.rs) 가 화면 좌표로 모든 창([`tabs::hosts`](src/tabs/hosts.rs))의 탭줄을 직접 판정한다.
+  누른 창의 탭줄이 창 단위 리스너(`window.on_mouse_event`)로 이동·뗌을 받는다.
+- **탭 목록은 놓을 때(`commit`)만 바뀐다.** 끄는 동안은 미리보기(`TabDrag::preview`)만 — 그래서 Esc 로 언제든 되돌린다.
+- **탭줄 위의 요소는 `occlude()`** — 안 그러면 뒤에 깔린 창 끌기 자리(`WindowControlArea::Drag`)가 잡혀 Windows 가 HTCAPTION 으로
+  마우스를 가져간다. 빈 자리는 일부러 가리지 않는다(창 끌기·두 번 눌러 최대화).
+- **창 감추기는 클로킹**([`platform::set_cloaked`](src/platform.rs)) — 숨기거나 닫으면 마우스 캡처가 끊겨 끌기가 멈춘다.
+- **창 사이 위치는 화면 공간으로 견준다**([`platform`](src/platform.rs) 모듈 문서) — GPUI 창 좌표는 Windows 에서 창마다 배율로
+  나눈 값이라 배율이 다른 모니터의 창끼리 견줄 수 없다. 커서·창 원점은 `platform::to_screen` 으로 옮기고, 그 창의 논리 px 로
+  되돌릴 땐 그 창의 배율로 나눈다(`drag::StripHit::local`).
+- **창을 옮길 땐 `platform::move_window`**, 새 창을 열 땐 `app::open_window(Some(Placement))` — GPUI `set_bounds` 는 위 테두리만큼(4px),
+  창 열기 자리는 작업 영역 기준이라 작업 표시줄만큼 어긋난다. 새 창은 놓은 자리가 있는 모니터를 골라 작업 영역 안으로 당겨 연다
+  ([`app::placement`](src/app/placement.rs)) — GPUI 는 가운데가 그 모니터 밖인 자리를 버리고 가운데에 기본 크기로 연다.
+- **탭이 많으면 크롬처럼 고르게 줄어든다** — 바닥 폭(`TAB_FLOOR_W`)까지, 좁으면 아이콘만(고른 탭은 닫기 단추만), 그래도 넘치면
+  탭 자리 끝에서 자른다. [+] 단추와 창 끌기 자리·창 조절 단추는 늘 남는다.
+- 끌기는 원래 창이 닫히면(`drag::window_closed`) 걷고, 원래 창이 활성을 잃으면(다른 앱 전환 — 마우스 캡처가 풀린다) 취소한다.
+  화면에 안 보이는 창(최소화·다른 가상 데스크톱)의 탭줄은 판정에서 뺀다(`platform::is_on_screen`).
+- 겹친 창의 위아래는 **최근 활성화 순서**로 본다 — GPUI `window_stack` 이 Windows 에서 비어 있다.
+- 끌기 상태는 마우스가 움직일 때마다 알린다. **큰 뷰는 그걸 render 에서 읽지 않는다** — 필요한 작은 값만 관찰해 바뀔 때만
+  다시 그린다(`CommanderWindow::sync_shown` 선례).
+
+## GPUI 함정 (picell-gpui 에서 밟아 본 것 중 이 앱에 걸리는 것)
+
+### 오버레이·입력
+- 백드롭은 `.occlude()` + 닫기는 `on_click`(`on_mouse_down` 금지 — press-through).
+- `track_focus` 요소는 클릭 시 포커스를 가져간다. 포커스를 쥔 요소가 사라지면 단축키가 죽는다.
+- Kit `Root` 는 dialog/notification 레이어를 자동으로 그리지 않는다 — 루트 뷰가 직접 마운트한다.
+- 저수준 `on_key_down` 은 키맵 컨텍스트를 안 거친다 — 입력칸이 안 먹은 키가 버블한다.
+
+### 엔티티·비동기
+- 엔티티 lease 중(`cx.listener` 본문)에 **같은 엔티티**를 다시 update/read 하지 않는다 — 재진입 패닉.
+- 이벤트를 받는 창은 이미 빌려 쓰는 중이라 `handle.update` 로 다시 열 수 없다 — 받은 `&mut Window` 를 쓴다(`drag::strip_hits`).
+- 블로킹 OS 호출·셸 파일 작업은 `cx.update` 밖(백그라운드)에서 — 모달 루프가 메시지를 펌핑해 재진입한다.
+
+### gpui-fast (Retained Mode)
+- **바뀐 게 없는 뷰는 render 하지 않고 지난 프레임을 복사한다.** render 가 읽는 상태는 엔티티·글로벌에 둔다.
+  `Rc<Cell>`·static·`Instant::now()` 는 추적되지 않는다 → 그런 걸 읽는 뷰는 직접 notify 하거나 `request_animation_frame`.
+  (`Rc<Cell>` 은 **이벤트 처리기끼리만** 주고받는 값에 쓴다 — `TitleDragArmed` 선례)
+- **그리는 중(render·prepaint·paint) 엔티티 update·`global_mut` 금지** — 값이 같아도 "바뀜" 으로 기록돼 재빌드 루프가 된다.
+  전역은 읽어서 비교한 뒤 바뀔 때만 쓴다(`hosts::touch` 선례).
+- **형제 요소에 같은 id 금지** — 조상 뷰까지 통째로 다시 빌드된다.
+- **늘 붙어 있는 `deferred` 금지.**
+- `.rounded()` + `.overflow_hidden()` 은 자식까지 그 곡선으로 자른다. 탭 헤일로는 몸통 밖으로 넘치므로 탭 부모는 자르지 않는다.
+- 진단: `GPUI_VIEW_RETENTION=0`·`GPUI_SCROLL_LAYERS=0` 로 끄고 대조.
+
+### 창 (Windows)
+- 창 크기가 먼저 바뀌고 새 프레임이 뒤에 온다 — 내용을 따라 크기가 바뀌는 창은 `set_bounds_with_frame`(포크 API).
+- draw 중 `cx.notify()` 는 버려진다 — 측정 canvas 에서 변화를 감지했으면 `window.on_next_frame` 으로 예약.
+
+---
+
+## 포크 (`../gpui-fast`, `../gpui-component`)
+
+- `../gpui-fast` 브랜치 `picell/patches` 는 **picell-gpui 와 같은 체크아웃**이다. 여기서 고친 것은 그 앱에도 들어간다 —
+  패치는 덧붙이는 쪽으로, 기존 동작을 바꿀 땐 picell-gpui 가 그 길을 쓰는지 먼저 grep 한다. 패치 자리에 `[PiCell]` 주석.
+- Kit 크레이트는 전부 `default-features = false, features = ["gpui-fast"]`.
+- 이 앱이 기대는 포크 패치:
+  | 패치 | 위치 | 이유 |
+  |---|---|---|
+  | `WindowKind::PopUp` 를 `WS_POPUP` 으로 | `gpui_windows/src/window.rs` | 스타일 0(`WS_OVERLAPPED`)이면 Windows 가 캡션 틀로 올려 DWM 이 둥근 모서리·테두리를 그린다 — 투명 고스트 창에 틀이 보였다 |
+- 포크를 고치지 않고 앱에서 푼 것:
+  - 디버그 빌드의 셰이더 런타임 컴파일(창 하나에 ~0.9초) → `Cargo.toml` 의 `[profile.dev.package.gpui_windows] debug-assertions = false`
+  - `set_bounds` 의 4px 어긋남·창 열기 자리의 작업 영역 기준 → `platform::move_window`(창 틀을 재서 `SetWindowPos`)
+  - Windows 에서 비어 있는 `window_stack` → `tabs::hosts` 가 활성화 순서를 센다
+
+## 프로젝트 구조
+
+```
+src/
+├── main.rs          앱 진입점
+├── app/             창 열기·닫기(open_window = 창을 여는 유일한 길, placement = 모니터 맞추기), 창 루트 뷰 CommanderWindow
+├── tabs/            작업공간 탭 — 탭줄·끌기·고스트 (mod.rs 의 표)
+├── ui/              타이틀바·창 조절 단추·도구줄·사이드바·본문, 크롬 치수(chrome.rs)
+├── workspace.rs     작업공간 모델·저장소 (Global)
+├── platform.rs      OS 별 façade (화면 공간 변환, 창 옮기기·클로킹, 화면에 보이는지)
+├── theme.rs         팔레트 → Kit 토큰
+└── assets.rs        앱 아이콘 (assets/icons)
+scripts/
+├── check-mac.ps1    macOS 대상 교차 타입 체크
+├── cross-check/     교차 체크용 가짜 C 도구
+└── drive.ps1        검증 드라이버 (창에 마우스·키 메시지 보내기, 캡처)
+```
+
+## 기술 스택·빌드
+
+- Rust **1.100.0** (`../gpui-fast/rust-toolchain.toml` 과 맞춘다).
+- GPUI `../gpui-fast/crates/{gpui, gpui_platform}`, Kit `../gpui-component/crates/{component, assets}` — path 의존.
+- 디버그 빌드도 `gpui_windows` 는 미리 컴파일한 셰이더를 쓴다 → **Windows SDK 의 `fxc.exe` 필요**(SDK 가 있으면 자동으로 찾는다).
+- 실행 파일 `target/debug/PicellCommander.exe`. 빌드가 "failed to remove file" 로 실패하면 앱이 떠 있는 것 — 내가 띄운 게 아니면 끄기 전에 묻는다.
+
+## 앱 실행·검증
+
+```powershell
+cargo build
+Start-Process target\debug\PicellCommander.exe
+.\scripts\drive.ps1 list                         # 창 핸들·위치
+.\scripts\drive.ps1 down <hwnd> 400 24           # 탭 누르기 (창 내용 좌표)
+.\scripts\drive.ps1 move <hwnd> 400 24 -300 400  # 창 밖으로 끌기
+.\scripts\drive.ps1 shot out.png                 # 고스트(항상 위)까지 화면 캡처
+.\scripts\drive.ps1 up <hwnd> -300 400           # 놓기 → 새 창
+```
+
+- 드라이버는 진짜 커서를 움직이지 않는다. 다만 누름을 받은 창이 **진짜 마우스를 캡처**하므로, 시험 중 사용자가 마우스를
+  움직이면 끌기가 그 자리에서 끝난다(단추 안 눌린 이동 = 놓친 뗌으로 처리).
+- 같은 이유로 **창 끌기(탭 하나뿐인 창) 시험은 끌리는 창이 진짜 커서 밑을 지나지 않는 경로로** 한다 — 창이 커서 밑으로 옮겨지면
+  Windows 가 단추 상태를 담은 합성 이동을 보내는데, 진짜 단추는 안 눌려 있어 끌기가 끝난다(실제 끌기에서는 단추가 눌려 있어 괜찮다).
+- 앱이 여러 개 떠 있으면 `$env:PC_PID` 로 조작할 프로세스를 고른다.
+- 끌기 판정은 실제 OS 경로(마우스 캡처·창 이동·클로킹)를 타야 의미가 있다 — 앱 안 가상 입력으로 대신하지 않는다.
+- 창이 가려져 있으면 `shot` 대신 `pshot <hwnd>`(PrintWindow).

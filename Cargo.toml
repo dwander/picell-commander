@@ -1,0 +1,59 @@
+[package]
+name = "picell-commander"
+version = "0.1.0"
+edition = "2024"
+authors = ["4toWorks"]
+description = "PiCell Commander 파일 관리자 (UI 프로토타입)"
+
+[[bin]]
+name = "PicellCommander"
+path = "src/main.rs"
+
+# 쓰이지 않는 의존성은 오류로 — 한쪽 OS 만 쓰는 의존성을 공통 칸에 두면 반대 OS 빌드가 깨진다(규칙 12).
+[lints.cargo]
+unused_dependencies = "deny"
+
+[dependencies]
+# GPUI — 로컬 gpui-fast 포크(`../gpui-fast`, 브랜치 picell/patches). picell-gpui 와 같은 체크아웃을 쓴다.
+# stacker: 깊은 요소 트리의 레이아웃/페인트 재귀를 보호한다(상류가 기본 피처에서 뺐다).
+gpui = { path = "../gpui-fast/crates/gpui", features = ["stacker"] }
+# font-kit: macOS CoreText 텍스트 시스템. 끄면 맥에서 글자가 하나도 안 그려진다. Windows 에는 영향 없다.
+gpui_platform = { path = "../gpui-fast/crates/gpui_platform", features = ["font-kit"] }
+# GPUI Kit 로컬 포크(`../gpui-component`). ⚠ Kit 크레이트는 전부 `default-features = false, features = ["gpui-fast"]`
+# — 기본 피처(`gpui-pre`)가 같이 켜지면 두 엔진 갈래가 겹친다.
+gpui-component = { path = "../gpui-component/crates/component", default-features = false, features = ["gpui-fast"] }
+gpui-component-assets = { path = "../gpui-component/crates/assets", package = "gpui-kit-assets", default-features = false, features = ["gpui-fast"] }
+anyhow = "1.0"
+# 앱 자체 아이콘 에셋 임베드 (gpui-component 포크를 건드리지 않고 앱이 소유 — 규칙 14).
+rust-embed = { version = "8.7.2", features = ["include-exclude"] }
+# GPUI 창 → 네이티브 핸들 (창 감추기 façade 가 HWND / NSView 를 거슬러 올라간다).
+raw-window-handle = "0.6"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_HiDpi",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+
+[profile.dev]
+opt-level = 0
+
+# 의존성(GPUI·Kit)은 최적화, 앱 크레이트는 빠른 컴파일.
+[profile.dev.package."*"]
+opt-level = 2
+
+# GPUI Windows 렌더러는 debug-assertions 가 켜져 있으면 HLSL 셰이더를 **창을 만들 때마다** 런타임에 컴파일한다
+# (`D3DCompileFromFile`, 실측 창 하나에 약 0.9초). 탭을 창 밖으로 끌어내면 고스트 창을 새로 만드는데, 그동안
+# UI 스레드가 멈춰 탭이 한참 뒤에야 나타났다. 이 크레이트만 끄면 빌드 때 fxc 로 미리 컴파일한 셰이더를 쓴다
+# (릴리스와 같은 길 — Windows SDK 의 fxc.exe 필요).
+[profile.dev.package.gpui_windows]
+debug-assertions = false
+
+[profile.release]
+debug = "line-tables-only"

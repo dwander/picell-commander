@@ -1,0 +1,4 @@
+# MSVC 링커의 정보성 stdout 이 한국어 로케일에서 linker_messages 경고로 새는 것을 막는다
+# (rustc 는 영어 메시지만 걸러 준다). 링커 오류는 그대로 빌드 실패로 드러난다.
+[build]
+rustflags = ["-Alinker_messages"]

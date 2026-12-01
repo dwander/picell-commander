@@ -1,0 +1,8 @@
+# 줄바꿈은 저장소·작업 트리 모두 LF 하나 (Windows 포함). 섞이면 편집 도구가 파일을 통째로 다시 써
+# 한 줄 수정이 파일 전체 diff 로 부푼다.
+* text=auto eol=lf
+*.cmd text eol=crlf
+
+*.png binary
+*.ico binary
+*.ttf binary
