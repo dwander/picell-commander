@@ -40,8 +40,6 @@ pub fn sidebar(cx: &App) -> impl IntoElement {
         .h_full()
         .flex_shrink_0()
         .bg(cx.theme().sidebar)
-        .border_r_1()
-        .border_color(cx.theme().sidebar_border)
         .child(
             v_flex()
                 .flex_1()
@@ -55,7 +53,7 @@ pub fn sidebar(cx: &App) -> impl IntoElement {
         .child(footer(cx))
 }
 
-/// 바닥글 — 설정 단추와 테마 토글.
+/// 바닥글 — 설정 단추와 테마 토글. 위 목록과 선으로 나누지 않는다(나눌 땐 `Divider` — 규칙 22).
 fn footer(cx: &App) -> impl IntoElement {
     let theme = cx.theme();
     let settings = h_flex()
@@ -80,8 +78,6 @@ fn footer(cx: &App) -> impl IntoElement {
         .p_2()
         .gap_2()
         .items_center()
-        .border_t_1()
-        .border_color(theme.sidebar_border)
         .child(settings)
         .child(theme_switch(cx))
 }

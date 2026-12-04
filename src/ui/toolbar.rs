@@ -55,8 +55,6 @@ pub fn toolbar(workspace: Option<&Workspace>, cx: &App) -> impl IntoElement {
         .gap_1()
         .items_center()
         .bg(theme.background)
-        .border_b_1()
-        .border_color(theme.border)
         .child(icon_button("nav-back", AppIcon::ArrowLeft, hover))
         .child(icon_button("nav-forward", AppIcon::ArrowRight, hover))
         .child(icon_button("nav-up", AppIcon::ArrowUp, hover))

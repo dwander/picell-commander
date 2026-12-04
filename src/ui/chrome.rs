@@ -39,14 +39,15 @@ pub const WINDOW_CONTROLS_W: f32 = if DRAWS_WINDOW_CONTROLS { 3.0 * WINDOW_CONTR
 /// 탭줄 오른쪽 끝과 창 조절 단추 사이에 늘 남겨 두는 빈 자리(px) — 탭이 꽉 차도 창을 끌 수 있게.
 pub const DRAG_RESERVE_W: f32 = 56.0;
 
-/// 틀 경계 선([`super::frame_edge`]) 한 줄 두께(px) — 배율에 맞춰 물리 px 정수로 고친 값은 [`frame_line_width`].
-pub const FRAME_LINE_W: f32 = 1.0;
+/// 크롬의 가는 선 한 줄 두께(px) — 틀 경계([`super::frame_edge`])·구분선([`super::divider`]). 배율에 맞춰 물리 px 정수로
+/// 고친 값은 [`hairline_width`].
+pub const HAIRLINE_W: f32 = 1.0;
 
-/// 그 배율에서 틀 경계 선 한 줄 두께(논리 px) — 물리 px 정수로 맞춘다(반은 버리고, 한 줄은 남긴다 — GPUI 가 길이를 반올림하는
+/// 그 배율에서 가는 선 한 줄 두께(논리 px) — 물리 px 정수로 맞춘다(반은 버리고, 한 줄은 남긴다 — GPUI 가 길이를 반올림하는
 /// 방식과 같다). 타이틀바의 곧은 선(레이아웃 길이)과 탭 윤곽(벡터 경로 — 반올림되지 않는다)이 이 값을 같이 써야
-/// 이음매에서 두께가 맞는다.
-pub fn frame_line_width(scale_factor: f32) -> f32 {
-    (FRAME_LINE_W * scale_factor - 0.5).ceil().max(1.0) / scale_factor
+/// 이음매에서 두께가 맞고, 구분선도 같은 값이라 크롬의 모든 선이 같은 굵기다.
+pub fn hairline_width(scale_factor: f32) -> f32 {
+    (HAIRLINE_W * scale_factor - 0.5).ceil().max(1.0) / scale_factor
 }
 
 #[cfg(test)]
@@ -54,9 +55,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn frame_line_is_whole_device_pixels() {
+    fn hairline_is_whole_device_pixels() {
         for (scale, device_px) in [(1.0, 1.0), (1.25, 1.0), (1.5, 1.0), (1.75, 2.0), (2.0, 2.0), (3.0, 3.0)] {
-            assert!((frame_line_width(scale) * scale - device_px).abs() < 1e-5, "배율 {scale}");
+            assert!((hairline_width(scale) * scale - device_px).abs() < 1e-5, "배율 {scale}");
         }
     }
 }
