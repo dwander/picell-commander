@@ -1,4 +1,6 @@
 //! 본문 — 고른 작업공간의 두 판 목록 목업 (프로토타입: 파일 목록은 가짜 데이터).
+//!
+//! 판은 본문 면에 파인 우물(`theme.colors.list` — [`crate::theme`])이다. 판 사이·둘레 여백은 본문 면 그대로.
 
 use crate::assets::AppIcon;
 use crate::workspace::Workspace;
@@ -56,6 +58,8 @@ fn pane(id: &'static str, location: SharedString, focused: bool, cx: &App) -> im
         .rounded(px(PANE_RADIUS))
         .border_1()
         .border_color(border)
+        // `theme.list` 은 Kit 목록 설정(같은 이름의 필드가 색을 가린다) — 색은 `colors` 에서.
+        .bg(theme.colors.list)
         .overflow_hidden()
         .child(
             h_flex()
@@ -63,7 +67,7 @@ fn pane(id: &'static str, location: SharedString, focused: bool, cx: &App) -> im
                 .px_3()
                 .gap_2()
                 .items_center()
-                .bg(theme.secondary)
+                .bg(theme.list_head)
                 .text_sm()
                 .child(Icon::new(AppIcon::FolderOpen).small().text_color(theme.muted_foreground))
                 .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(location)),

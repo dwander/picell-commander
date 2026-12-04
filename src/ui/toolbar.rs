@@ -1,9 +1,12 @@
 //! 도구줄 — 고른 탭 바로 아래, 탭과 같은 면. 이동 단추·경로·검색·보기 방식 (프로토타입: 동작 없음).
+//!
+//! 주소줄·검색칸은 테두리 없이 본문에서 한 단계 파인 면(`AppColors::field` — [`crate::theme`])으로만 읽힌다.
 
 use super::icon_button::icon_button;
 use crate::assets::AppIcon;
+use crate::theme;
 use crate::workspace::Workspace;
-use gpui::{App, IntoElement, ParentElement as _, SharedString, Styled as _, div, px};
+use gpui::{App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, div, px};
 use gpui_component::{ActiveTheme as _, Icon, Sizable as _, h_flex};
 
 /// 도구줄 높이.
@@ -23,17 +26,10 @@ pub fn toolbar(workspace: Option<&Workspace>, cx: &App) -> impl IntoElement {
     let crumbs = location.split(['\\', '/']).filter(|s| !s.is_empty()).map(SharedString::from).collect::<Vec<_>>();
     let last = crumbs.len().saturating_sub(1);
 
-    let path = h_flex()
+    let path = field(cx)
         .flex_1()
         .min_w_0()
-        .h(px(FIELD_H))
-        .px_3()
         .gap_1()
-        .items_center()
-        .rounded(px(FIELD_RADIUS))
-        .border_1()
-        .border_color(theme.input)
-        .text_sm()
         .overflow_hidden()
         .child(Icon::new(AppIcon::HardDrive).small().text_color(theme.muted_foreground))
         .children(crumbs.into_iter().enumerate().flat_map(move |(i, crumb)| {
@@ -44,17 +40,10 @@ pub fn toolbar(workspace: Option<&Workspace>, cx: &App) -> impl IntoElement {
             ]
         }));
 
-    let search = h_flex()
+    let search = field(cx)
         .w(px(SEARCH_W))
         .flex_shrink_0()
-        .h(px(FIELD_H))
-        .px_3()
         .gap_2()
-        .items_center()
-        .rounded(px(FIELD_RADIUS))
-        .border_1()
-        .border_color(theme.input)
-        .text_sm()
         .text_color(theme.muted_foreground)
         .child(Icon::new(AppIcon::Search).small())
         .child("이 폴더에서 검색");
@@ -79,4 +68,15 @@ pub fn toolbar(workspace: Option<&Workspace>, cx: &App) -> impl IntoElement {
         .child(icon_button("view-list", AppIcon::List, hover))
         .child(icon_button("view-grid", AppIcon::LayoutGrid, hover))
         .child(icon_button("view-dual", AppIcon::Columns, hover))
+}
+
+/// 입력칸 바탕 — 주소줄·검색칸이 같이 쓴다. 폭·간격·내용은 호출부가 정한다.
+fn field(cx: &App) -> Div {
+    h_flex()
+        .h(px(FIELD_H))
+        .px_3()
+        .items_center()
+        .rounded(px(FIELD_RADIUS))
+        .bg(theme::app_colors(cx).field)
+        .text_sm()
 }

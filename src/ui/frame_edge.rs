@@ -42,7 +42,7 @@ impl FrameEdge {
         stack(
             frame_line_width(window.scale_factor()),
             [
-                (self.highlight, theme::surface_highlight(cx)),
+                (self.highlight, theme::app_colors(cx).surface_highlight),
                 (self.line, cx.theme().title_bar_border),
             ],
         )

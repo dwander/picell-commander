@@ -14,13 +14,12 @@ use gpui_component::{ActiveTheme as _, Icon, Sizable as _, h_flex};
 const KNOB: f32 = 24.0;
 /// 테두리 안쪽에서 손잡이까지 여백 — 스위치 높이 = 손잡이 + 2 × (여백 + 테두리 1).
 const INSET: f32 = 2.0;
-/// 마우스가 올라갔을 때 바탕 — 손잡이 색을 이만큼만 깔아 손잡이와 갈린다.
-const HOVER_ALPHA: f32 = 0.5;
 
 pub fn theme_switch(cx: &App) -> impl IntoElement {
     let theme = cx.theme();
     let dark = theme.is_dark();
-    let (knob, edge, on, off) = (theme.sidebar_accent, theme.input, theme.foreground, theme.muted_foreground);
+    let (knob, hover, edge) = (theme.list_active, theme.list_hover, theme.input);
+    let (on, off) = (theme.foreground, theme.muted_foreground);
     let cell = |icon: AppIcon, current: bool| {
         div()
             .size(px(KNOB))
@@ -40,7 +39,7 @@ pub fn theme_switch(cx: &App) -> impl IntoElement {
         .rounded_full()
         .border_1()
         .border_color(edge)
-        .hover(move |style| style.bg(knob.opacity(HOVER_ALPHA)))
+        .hover(move |style| style.bg(hover))
         .on_click(|_, _, cx| theme::toggle_mode(cx))
         .child(cell(AppIcon::Sun, !dark))
         .child(cell(AppIcon::Moon, dark))
