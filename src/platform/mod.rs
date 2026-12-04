@@ -55,14 +55,16 @@ pub fn display_frame(id: DisplayId) -> Option<Bounds<Pixels>> {
 /// GPUI 에 창을 열 자리로 넘길 원점 — 화면 공간 `origin` 을 배율 `scale` 인 모니터의 GPUI 좌표로.
 ///
 /// Windows 의 GPUI 는 창 자리를 **작업 공간 좌표**(주 모니터 작업 영역 왼쪽 위가 (0,0))로 읽고 쓴다 — 작업 표시줄이 위·왼쪽에
-/// 있으면 화면 공간과 그 두께만큼 어긋난다. 연 뒤 옮기는 창은 [`move_window`] 가 바로잡지만, 최대화로 여는 창은 옮길 수 없어
-/// 복원 자리(풀면 돌아갈 자리)가 처음부터 맞아야 한다.
+/// 있으면 화면 공간과 그 두께만큼 어긋난다. 또 GPUI 는 창 원점을 실제 내용보다 아래 테두리 절반(100% 에서 4px) 아래로 셈한다.
+/// 연 뒤 옮기는 창은 [`move_window`] 가 바로잡지만, 최대화로 여는 창은 옮길 수 없어 복원 자리(풀면 돌아갈 자리)가 처음부터
+/// 맞아야 한다 — 창 모드에서 잰 자리(전체화면 전 모습)를 최대화의 복원 자리로 넘기면 그만큼 위로 돌아왔다.
 pub fn gpui_window_origin(origin: Point<Pixels>, scale: f32) -> Point<Pixels> {
     imp::gpui_window_origin(origin, scale)
 }
 
 /// GPUI 가 알려 준 복원 자리(`WindowBounds` 의 원점 — 최대화·전체화면을 풀면 돌아갈 내용 왼쪽 위)를 화면 공간으로.
 /// `display` 는 창이 있는 모니터 틀([`display_frame`]) — macOS 의 GPUI 창 좌표는 그 모니터 왼쪽 위가 원점이다.
+/// [`gpui_window_origin`] 의 반대 — 창 모드에서 잰 내용 자리와 같은 기준이 된다.
 pub fn restore_on_screen(window: &Window, restore: Point<Pixels>, display: Bounds<Pixels>) -> Point<Pixels> {
     imp::restore_on_screen(window, restore, display)
 }
@@ -78,7 +80,19 @@ pub fn gpui_display_at(point: Point<Pixels>, cx: &App) -> Option<DisplayId> {
 /// 놓은 자리에 여는 창을 GPUI 가 다른 자리(주 모니터 가운데)에 연 뒤 [`move_window`] 로 옮기는가 — macOS
 /// ([`gpui_display_at`] 이 모니터를 고르지 못한다). 그러면 연 자리에 창이 한두 프레임 보였다가 옮겨지므로
 /// [`crate::app::open_window`] 가 숨긴 채 열고 옮긴 뒤 보인다. Windows 는 처음부터 그 모니터의 그 자리 근처에 연다.
+/// 최대화도 같다 — 최대화로 열면 주 모니터에 열리므로 복원 자리에 창 모드로 열고 옮긴 뒤 [`maximize_moved`] 로 확대한다.
 pub const OPENS_ELSEWHERE_THEN_MOVES: bool = cfg_select! { target_os = "macos" => true, _ => false };
+
+/// [`move_window`] 로 막 옮긴 창을 최대화한다(macOS 확대) — 이미 화면을 채웠으면 그대로 둔다(확대는 토글이다).
+///
+/// macOS 는 옮긴 직후 AppKit 되밀기를 붙잡는 동안([`move_window`]) 창이 움직이면 요청한 자리로 되돌리므로, 그 붙잡기를 먼저
+/// 푼다 — 안 그러면 확대한 창이 옮긴 자리로 끌려가 화면 밖으로 삐져나간다.
+pub fn maximize_moved(window: &mut Window) {
+    imp::release_move_hold(window);
+    if !window.is_maximized() {
+        window.zoom_window();
+    }
+}
 
 /// 창 내용의 왼쪽 위를 화면 공간 `origin` 에 둔다(크기는 그대로).
 ///

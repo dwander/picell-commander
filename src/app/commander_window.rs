@@ -86,6 +86,8 @@ impl CommanderWindow {
             }),
             // 타이틀바가 쓰는 창 상태(폭·전체화면 — 탭줄 자리, 최대화 — 복원 단추 모양)가 바뀔 때만 다시 그린다.
             // 탭 하나뿐인 창을 끌면 창이 마우스 이동마다 옮겨지는데, 그때마다 창 전체를 다시 그리지 않게.
+            // 다른 모니터로 옮긴 창은 모니터가 위치 알림보다 늦게 바뀐다 — 그 알림에서도 잰다([`window_memory`]).
+            cx.observe_window_display(window, |_, window, cx| window_memory::record(window, cx)),
             cx.observe_window_bounds(window, |this, window, cx| {
                 window_memory::record(window, cx);
                 let chrome = ChromeState::of(window);

@@ -141,6 +141,12 @@ pub fn move_window(window: &mut Window, origin: Point<Pixels>, cx: &App) {
         .detach();
 }
 
+pub fn release_move_hold(window: &Window) {
+    if let Some(ns_window) = ns_window(window) {
+        hold::release(unsafe { &*ns_window });
+    }
+}
+
 /// 앱이 옮긴 창을 AppKit 이 되밀지 못하게 붙잡는다.
 ///
 /// 앱이 `setFrameTopLeftPoint:` 로 창을 옮기면 WindowServer 가 이동 이벤트를 돌려보내는데, 창이 두 디스플레이에 걸쳐
@@ -194,6 +200,17 @@ mod hold {
             let observers = observe(window, key);
             HELD.with(|held| held.borrow_mut().insert(key, Held { top_left, at: Instant::now(), observers }));
         }
+    }
+
+    /// 붙잡기를 일찍 푼다 — 앱이 이어서 창 자리·크기를 스스로 바꾼다(확대). 창이 닫힐 때까지 알림 관찰은 남는다.
+    pub fn release(window: &AnyObject) {
+        let key = key(window);
+        HELD.with(|held| {
+            if let Some(entry) = held.borrow_mut().get_mut(&key) {
+                // 붙잡는 시간이 이미 지난 요청으로 만든다.
+                entry.at = Instant::now().checked_sub(HOLD).unwrap_or(entry.at);
+            }
+        });
     }
 
     fn key(window: &AnyObject) -> usize {

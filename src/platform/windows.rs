@@ -11,11 +11,11 @@ use windows::Win32::Graphics::Gdi::{
     ClientToScreen, GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
     MonitorFromRect,
 };
-use windows::Win32::UI::HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI};
+use windows::Win32::UI::HiDpi::{GetDpiForMonitor, GetDpiForWindow, GetSystemMetricsForDpi, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowRect, IsIconic, IsWindowVisible, IsZoomed, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
-    USER_DEFAULT_SCREEN_DPI, WM_MOVING, WM_NCDESTROY,
+    GetWindowRect, IsIconic, IsWindowVisible, IsZoomed, SM_CXPADDEDBORDER, SM_CYSIZEFRAME, SWP_NOACTIVATE, SWP_NOSIZE,
+    SWP_NOZORDER, SetWindowPos, USER_DEFAULT_SCREEN_DPI, WM_MOVING, WM_NCDESTROY,
 };
 use windows::core::BOOL;
 
@@ -76,13 +76,26 @@ fn workspace_origin() -> Point<Pixels> {
     work_area_at(Point::default()).map_or_default(|area| area.origin)
 }
 
-pub fn gpui_window_origin(origin: Point<Pixels>, scale: f32) -> Point<Pixels> {
-    (origin - workspace_origin()) / scale
+/// GPUI 가 여는 창 자리·복원 자리의 원점이 실제 내용 왼쪽 위보다 얼마나 아래인가(물리 px).
+///
+/// GPUI 는 창 틀과 내용의 크기 차이(창을 만들 때 잰다)를 위아래 반씩 나눠 그 자리를 셈한다. 이 앱 창(타이틀바를 감춘 창)은
+/// 위 테두리가 없고 아래에만 크기 조절 테두리가 있어, GPUI 가 말하는 원점은 실제 내용보다 아래 테두리 절반만큼 아래다
+/// (`set_bounds` 의 4px 어긋남과 같은 것). 좌우 테두리는 같아 어긋나지 않는다. 두께는 GPUI 와 같은 시스템 값으로 셈한다.
+fn gpui_origin_shift(scale: f32) -> Point<Pixels> {
+    let dpi = (scale * USER_DEFAULT_SCREEN_DPI as f32).round() as u32;
+    let bottom = unsafe { GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi) };
+    point(px(0.), px((bottom / 2) as f32))
 }
 
-/// GPUI 의 복원 자리는 `rcNormalPosition`(작업 공간 물리 px)을 그 창의 배율로 나눈 값이다.
+pub fn gpui_window_origin(origin: Point<Pixels>, scale: f32) -> Point<Pixels> {
+    (origin + gpui_origin_shift(scale) - workspace_origin()) / scale
+}
+
+/// GPUI 의 복원 자리는 `rcNormalPosition`(작업 공간 물리 px)에서 셈한 내용 자리를 그 창의 배율로 나눈 값이다
+/// ([`gpui_origin_shift`] 만큼 아래).
 pub fn restore_on_screen(window: &Window, restore: Point<Pixels>, _display: Bounds<Pixels>) -> Point<Pixels> {
-    restore * window.scale_factor() + workspace_origin()
+    let scale = window.scale_factor();
+    restore * scale + workspace_origin() - gpui_origin_shift(scale)
 }
 
 pub fn display_frame(id: DisplayId) -> Option<Bounds<Pixels>> {
@@ -125,6 +138,9 @@ pub fn move_window(window: &mut Window, origin: Point<Pixels>, cx: &App) {
         })
         .detach();
 }
+
+/// Windows 는 옮긴 창을 OS 가 되밀지 않아 붙잡지 않는다.
+pub fn release_move_hold(_window: &Window) {}
 
 /// 이 앱이 거는 서브클래스는 하나뿐 — 같은 창에 두 번 걸어도 덮어쓰기라 겹치지 않는다.
 const SUBCLASS_ID: usize = 1;

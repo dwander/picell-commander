@@ -80,14 +80,19 @@ pub fn open_window(placement: Option<Placement>, tabs: Vec<WorkspaceId>, cx: &mu
             // 탭 창은 최소 크기 아래로 열지 않는다 — 기억한 배치는 바깥 입력이다.
             let placement = Placement { size: placement.size.max(&min_window_size()), ..placement };
             let fitted = placement::fit(placement, cx);
-            if placement.maximized {
+            if placement.maximized && !platform::OPENS_ELSEWHERE_THEN_MOVES {
                 // 옮기면 최대화가 어그러진다 — 복원 자리는 `fit` 이 GPUI 좌표로 옮겨 넘긴 그대로다.
                 (WindowBounds::Maximized(fitted.bounds), fitted.display, None)
             } else {
+                // macOS 는 최대화로 열 모니터를 GPUI 에 알려 줄 수 없다 — 최대화로 열면 늘 주 모니터 가운데에 열리고 풀면
+                // 거기로 돌아간다. 복원 자리에 창 모드로 열고 옮긴 뒤 확대한다(아래 `zoom_after_move`,
+                // `platform::OPENS_ELSEWHERE_THEN_MOVES`).
                 (WindowBounds::Windowed(fitted.bounds), fitted.display, Some(fitted.origin))
             }
         }
     };
+    // 최대화를 창 모드로 열었으면(macOS) 옮긴 뒤 확대한다 — Windows 는 위에서 `Maximized` 로 열어 늘 false.
+    let zoom_after_move = placement.is_some_and(|placement| placement.maximized) && exact_origin.is_some();
     // 자동화 인스턴스(가상 입력 시험)는 사용자가 쓰던 창 앞으로 튀어나와 포커스를 뺏지 않는다.
     let focus = !crate::dev_automation::enabled();
     // GPUI 가 다른 자리에 연 뒤 옮기는 창은 숨긴 채 열고, 자리를 잡은 뒤 보인다 — 안 그러면 연 자리에 한두 프레임 보인다.
@@ -114,7 +119,19 @@ pub fn open_window(placement: Option<Placement>, tabs: Vec<WorkspaceId>, cx: &mu
         if let Some(origin) = exact_origin {
             platform::move_window(window, origin, cx);
         }
-        if reveal_after_move {
+        if zoom_after_move {
+            // 옮기기 뒤에 예약된다 — 옮긴 화면에서 확대하고, 확대한 다음에 보인다.
+            window
+                .spawn(cx, async move |cx| {
+                    let _ = cx.update(|window, _| {
+                        platform::maximize_moved(window);
+                        if reveal_after_move {
+                            window.activate_window();
+                        }
+                    });
+                })
+                .detach();
+        } else if reveal_after_move {
             // 옮기기와 같은 줄에 뒤따라 예약된다 — 자리를 잡은 다음에 보인다.
             window.activate_window();
         }

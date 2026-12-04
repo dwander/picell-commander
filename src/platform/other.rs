@@ -45,6 +45,8 @@ pub fn move_window(window: &mut Window, origin: Point<Pixels>, _cx: &App) {
     window.set_bounds(Bounds::new(origin, size));
 }
 
+pub fn release_move_hold(_window: &Window) {}
+
 pub fn install_edge_magnet(_window: &Window) {}
 
 pub fn magnetize(_window: &Window, origin: Point<Pixels>) -> Point<Pixels> {

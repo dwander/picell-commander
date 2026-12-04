@@ -177,8 +177,13 @@ Kit 기본 아이콘(`IconName::WindowClose` 등)은 그대로 쓴다.
 - 창 모드 배치는 **실제 화면 자리**를 잰다(GPUI `window_bounds` 는 Windows 에서 복원 자리라 스냅한 창이면 붙이기 전 자리다).
   최대화는 GPUI 복원 자리를 화면 공간으로 옮겨 적고(`platform::restore_on_screen`), 열 때는 `fit` 이 GPUI 좌표로 되돌려
   (`platform::gpui_window_origin`) `WindowBounds::Maximized` 로 연다 — 옮기지 않는다. **Windows GPUI 창 좌표는 작업 공간 좌표**다
-  (주 모니터 작업 영역 왼쪽 위가 0,0 — 작업 표시줄이 위·왼쪽이면 화면 공간과 어긋난다). 전체화면은 되살리지 않고, 창마다 들고 있는
-  들어가기 전 모습(최대화였는지까지)을 적는다.
+  (주 모니터 작업 영역 왼쪽 위가 0,0 — 작업 표시줄이 위·왼쪽이면 화면 공간과 어긋난다). 또 GPUI 는 창 원점을 실제 내용보다
+  아래 테두리 절반(100% 에서 4px) 아래로 셈한다 — 두 함수가 그만큼 옮겨, 창 모드로 잰 자리를 최대화의 복원 자리로 써도 맞는다. macOS 는 최대화로 열 모니터를 GPUI 에
+  알려 줄 수 없어(주 모니터에 열린다) 복원 자리에 창 모드로 열고 옮긴 뒤 확대한다(`platform::maximize_moved` — 옮긴 직후의
+  되밀기 붙잡기를 풀고 확대).
+- **전체화면으로 끈 창은 다음에 그 화면에서 최대화로** 열린다 — 복원 자리는 창마다 들고 있는 들어가기 전 모습. 들어가기 전 모습을
+  그대로 적으면 맥은 확대를 최대화로 보고하지 않아(`window_bounds` 가 늘 `Windowed`) 언제나 작은 창으로 돌아왔다(picell-gpui
+  1c530505 와 같은 수정). 다른 모니터로 옮긴 창은 모니터가 위치 알림보다 늦게 바뀌므로 `observe_window_display` 에서도 잰다.
 - **첫 창 크기** — 기억이 없으면 `Placement::initial`(작은 화면은 꽉, 큰 화면은 1440×900 상한·종횡비 1.7). 자동화는 늘 1180×760.
 - **가장자리 자석** — 계산은 [`platform::magnet`](src/platform/magnet.rs)(순수). 보이는 틀(Windows DWM 테두리 포함)이 모니터·작업 영역
   변 16px 안이면 붙는다. Windows 타이틀바 끌기는 `WM_MOVING` 서브클래스(`platform::install_edge_magnet` — `open_window` 가 건다),

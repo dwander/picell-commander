@@ -6,9 +6,14 @@
 //! - **무엇을 적나** — "어느 모니터의 어디" 로 적는다: 모니터의 안정 식별자([`gpui::PlatformDisplay::uuid`])와 그 모니터 왼쪽
 //!   위에서의 거리(논리 px). 화면 공간 좌표 그대로 적으면 모니터 배열·배율을 바꿨을 때 엉뚱한 자리를 가리킨다.
 //! - **최대화·전체화면** — 최대화는 GPUI 가 아는 복원 자리(풀면 돌아갈 자리)를 화면 공간으로 옮겨 적는다
-//!   ([`platform::restore_on_screen`] — Windows GPUI 좌표는 작업 공간 좌표다). 전체화면은 되살리지 않고 **그 창이 들어가기 전
-//!   모습**을 적는다 — 창마다 전체화면이 아닐 때 잰 마지막 배치를 들고 있다. GPUI 의 복원 자리는 화면 반쪽에 붙인(스냅) 창이면
-//!   붙이기 전 자리라 전체화면을 나가면 돌아갈 자리와 다르다.
+//!   ([`platform::restore_on_screen`] — Windows GPUI 좌표는 작업 공간 좌표다). 전체화면은 되살리지 않고 **그 화면에 최대화로**
+//!   적는다 — 화면을 채운 채 끈 창이 다음에 작은 창으로 열리지 않게. 복원 자리는 **그 창이 들어가기 전 모습**이다: 창마다
+//!   전체화면이 아닐 때 잰 마지막 배치를 들고 있다. GPUI 의 복원 자리는 화면 반쪽에 붙인(스냅) 창이면 붙이기 전 자리라
+//!   전체화면을 나가면 돌아갈 자리와 다르다. (picell-gpui 1c530505 — 맥은 확대를 최대화로 보고하지 않아 `window_bounds` 가
+//!   늘 `Windowed` 이므로, 들어가기 전 모습을 그대로 적으면 맥에서는 전체화면으로 끈 창이 언제나 작은 창으로 돌아왔다.)
+//! - **어느 모니터인가** — 다른 모니터로 옮기면 위치 알림이 먼저 오고 창의 모니터는 뒤에 바뀐다(GPUI `display_changed` — 그때
+//!   위치 알림은 다시 안 온다). 위치 알림만 보면 "새 모니터 좌표 + 옛 모니터" 가 남으므로 모니터 알림에서도 잰다
+//!   ([`super::CommanderWindow`]).
 //! - **언제 쓰나** — 창을 옮기거나 크기를 바꾸고 잠시 멎으면([`SAVE_DELAY`]), 그리고 앱을 끝낼 때. 끝낼 때만 쓰면 강제로
 //!   끝난 실행(개발 중 Ctrl+C, 크래시)의 배치를 잃는다. 파일 일은 백그라운드에서 한다(UI 스레드를 막지 않게).
 //! - **되살릴 때** — 그 모니터가 없으면 주 모니터 가운데에, 해상도가 줄었으면 안으로 당기고 줄여서 연다
@@ -172,12 +177,12 @@ fn measure(window: &Window, cx: &App) -> Option<SavedWindow> {
         // 창 모드는 실제 자리를 잰다 — GPUI 값은 복원 자리라 화면 반쪽에 붙인(스냅) 창이면 붙이기 전 자리다.
         WindowBounds::Windowed(_) => at(platform::to_screen(window, Point::default()), window.viewport_size(), false),
         WindowBounds::Maximized(bounds) => restore(bounds, true),
-        // 전체화면은 되살리지 않는다 — 이 창이 들어가기 전 모습(최대화였는지까지)으로. 그 모습을 못 쟀거나 그 사이 모니터를
-        // 옮겼으면 GPUI 의 복원 자리로.
+        // 전체화면은 되살리지 않는다 — 그 화면에 최대화로, 풀면 이 창이 들어가기 전 모습으로. 그 모습을 못 쟀거나 그 사이
+        // 모니터를 옮겼으면 GPUI 의 복원 자리로.
         WindowBounds::Fullscreen(bounds) => {
             let id = window.window_handle().window_id();
             let before = cx.global::<LastWindow>().before_fullscreen.get(&id).filter(|before| before.display == uuid);
-            before.cloned().unwrap_or_else(|| restore(bounds, false))
+            before.cloned().unwrap_or_else(|| restore(bounds, false)).leaving_fullscreen()
         }
     };
     saved.is_usable().then_some(saved)
@@ -187,6 +192,11 @@ impl SavedWindow {
     /// 크기가 없는 배치는 위치까지 믿을 수 없다 — 파일은 바깥 입력이다.
     fn is_usable(&self) -> bool {
         self.width > 0.0 && self.height > 0.0
+    }
+
+    /// 전체화면 창으로 남길 배치 — `self`(들어가기 전 모습)를 복원 자리로 둔 최대화.
+    fn leaving_fullscreen(self) -> Self {
+        Self { maximized: true, ..self }
     }
 
     /// 지금 연결된 모니터에서 창을 둘 자리. 그 모니터가 없으면 주 모니터 가운데(크기는 그대로).
@@ -244,6 +254,17 @@ mod tests {
         let window = saved(1180.0, 760.4);
         let json = serde_json::to_vec_pretty(&window).unwrap();
         assert_eq!(serde_json::from_slice::<SavedWindow>(&json).unwrap(), window);
+    }
+
+    #[test]
+    fn fullscreen_is_saved_as_maximized_over_the_size_before_it() {
+        let before = SavedWindow { maximized: false, ..saved(1180.0, 760.0) };
+        let left = before.clone().leaving_fullscreen();
+        assert!(left.maximized);
+        assert_eq!((left.x, left.y, left.width, left.height), (before.x, before.y, before.width, before.height));
+        assert_eq!(left.display, before.display);
+        // 최대화에서 들어간 전체화면도 최대화 그대로.
+        assert!(saved(1180.0, 760.0).leaving_fullscreen().maximized);
     }
 
     #[test]
