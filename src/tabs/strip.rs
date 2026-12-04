@@ -181,7 +181,10 @@ impl TabStrip {
             .left(px(placed.x))
             .top(px(TAB_TOP))
             .w(px(tab_width))
-            .h(px(TAB_H))
+            // 높이(`TAB_H`) 대신 아래 끝을 타이틀바 아래 끝에 붙인다 — GPUI 는 적은 길이를 물리 px 로 먼저 반올림해
+            // (반은 버림) 150% 에서 7 + 33 이 10 + 49 = 59 dp 로, 타이틀바(60 dp) 맨 아래 구분선 한 줄이 고른 탭 밑에
+            // 남았다. 모서리는 배치 뒤 절대 좌표로 반올림돼 타이틀바 아래 끝과 같은 줄에 닫힌다.
+            .bottom_0()
             .occlude()
             .on_hover(cx.listener(move |this, hovered: &bool, _, cx| this.set_hovered(id, *hovered, cx)))
             .on_mouse_down(
