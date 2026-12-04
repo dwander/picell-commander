@@ -8,8 +8,10 @@
 //! - **본문**(`background` = `tab_active`) — 고른 탭과 그 아래 도구줄·내용이 한 면으로 이어진다.
 //!
 //! Kit 토큰에 맞는 자리가 없는 색은 팔레트에서 바로 읽는 함수로 낸다([`surface_highlight`]).
+//!
+//! 외관은 OS 를 따르다가 사이드바의 테마 토글([`toggle_mode`])로 고르면 그 뒤로는 따르지 않는다 — 앱을 끝내면 잊는다.
 
-use gpui::{App, Hsla, Rgba, SharedString, Window};
+use gpui::{App, Global, Hsla, Rgba, SharedString, Window};
 use gpui_component::{ActiveTheme as _, Theme, ThemeConfig, ThemeConfigColors, ThemeMode};
 use std::rc::Rc;
 
@@ -155,9 +157,25 @@ pub fn init(cx: &mut App) {
     Theme::sync_system_appearance(None, cx);
 }
 
-/// OS 외관(밝음·어두움)이 바뀌면 테마를 다시 맞추고 모든 창을 다시 그린다.
+/// 사용자가 테마 토글로 외관을 골랐다 — 그 뒤로는 OS 외관을 따르지 않는다(앱을 끝내면 잊는다).
+struct ChosenByUser;
+
+impl Global for ChosenByUser {}
+
+/// 밝음·어두움을 뒤집는다 — 사이드바의 테마 토글. 모든 창을 다시 그린다.
+pub fn toggle_mode(cx: &mut App) {
+    let mode = if cx.theme().is_dark() { ThemeMode::Light } else { ThemeMode::Dark };
+    cx.set_global(ChosenByUser);
+    Theme::change(mode, None, cx);
+    cx.refresh_windows();
+}
+
+/// OS 외관(밝음·어두움)이 바뀌면 테마를 다시 맞추고 모든 창을 다시 그린다 — 테마 토글로 고른 뒤면 그대로 둔다.
 /// 창마다 `observe_window_appearance` 에서 부른다.
 pub fn on_system_appearance_changed(window: &mut Window, cx: &mut App) {
+    if cx.has_global::<ChosenByUser>() {
+        return;
+    }
     Theme::sync_system_appearance(Some(window), cx);
     cx.refresh_windows();
 }

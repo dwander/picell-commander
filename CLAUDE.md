@@ -271,7 +271,8 @@ src/
 ├── app/             창 열기·닫기(open_window = 창을 여는 유일한 길, placement = 모니터 맞추기·첫 창 크기·계단), 창 루트 뷰 CommanderWindow,
 │                    commands(단축키·메뉴), window_memory(창 배치 기억), esc_hold(Esc 길게 누르기)
 ├── tabs/            작업공간 탭 — 탭줄·끌기·고스트 (mod.rs 의 표)
-├── ui/              타이틀바·창 조절 단추·도구줄·사이드바·본문, 크롬 치수(chrome.rs), 틀 경계 선(frame_edge.rs)
+├── ui/              타이틀바·창 조절 단추·도구줄·사이드바·본문, 크롬 치수(chrome.rs), 틀 경계 선(frame_edge.rs),
+│                    테마 토글(theme_switch.rs)
 ├── dev_automation/  개발용 자동화 채널 (디버그 빌드 전용 — 격리 실행 가상 입력·가상 커서·캡처)
 ├── workspace.rs     작업공간 모델·저장소 (Global)
 ├── platform/        OS 별 façade — mod.rs(공통 함수) + windows.rs·macos.rs·other.rs (화면 공간 변환, 창 옮기기·클로킹, 화면에 보이는지,

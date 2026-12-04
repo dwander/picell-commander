@@ -51,11 +51,14 @@ pub enum AppIcon {
     LayoutGrid,
     List,
     Monitor,
+    Moon,
     Music,
     PanelLeft,
     Plus,
     Refresh,
     Search,
+    Settings,
+    Sun,
     X,
 }
 
@@ -78,11 +81,14 @@ impl IconNamed for AppIcon {
             AppIcon::LayoutGrid => "layout-grid",
             AppIcon::List => "list",
             AppIcon::Monitor => "monitor",
+            AppIcon::Moon => "moon",
             AppIcon::Music => "music",
             AppIcon::PanelLeft => "panel-left",
             AppIcon::Plus => "plus",
             AppIcon::Refresh => "rotate-cw",
             AppIcon::Search => "search",
+            AppIcon::Settings => "settings",
+            AppIcon::Sun => "sun",
             AppIcon::X => "x",
         };
         format!("icons/{name}.svg").into()
