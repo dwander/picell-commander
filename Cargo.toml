@@ -31,9 +31,12 @@ raw-window-handle = "0.6"
 # 개발용 자동화 채널(src/dev_automation) — 창 루트 플러그인(가상 커서)이 gpui-base 의 `RootPlugin` 을 쓴다.
 # Kit 이 이미 끌어오는 크레이트라 빌드 비용이 늘지 않는다. ⚠ Kit 크레이트라 `default-features = false, features = ["gpui-fast"]`.
 gpui-base = { path = "../gpui-component/crates/base", default-features = false, features = ["gpui-fast"] }
-# 자동화 채널 — 서버 스레드 → 메인 스레드 채널, 응답 JSON, 캡처 PNG. 셋 다 GPUI 가 이미 끌어온다.
+# 자동화 채널 — 서버 스레드 → 메인 스레드 채널, 응답 JSON(창 배치 파일도 쓴다), 캡처 PNG. 셋 다 GPUI 가 이미 끌어온다.
 futures = "0.3"
 serde_json = "1"
+# 창 배치 기억(src/app/window_memory.rs) — 저장 형식과 OS 별 설정 폴더. 둘 다 GPUI 가 이미 끌어온다.
+serde = { version = "1.0", features = ["derive"] }
+dirs = "6.0"
 image = { version = "0.25", default-features = false, features = ["png"] }
 
 [dev-dependencies]
@@ -46,6 +49,7 @@ windows = { version = "0.62", features = [
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
     "Win32_UI_HiDpi",
+    "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
 

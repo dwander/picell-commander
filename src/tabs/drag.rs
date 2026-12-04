@@ -6,7 +6,7 @@
 //!
 //! 1. 누른 창의 탭줄이 창 단위 마우스 리스너로 이동·놓기를 받아 [`handle_mouse_move`]·[`handle_mouse_up`] 을 부른다.
 //! 2. 커서를 **화면 공간**([`crate::platform`])으로 옮겨, 모든 창([`super::hosts`])의 탭줄 띠를 위 창부터 맞춰 본다 —
-//!    탭줄 자리는 창 폭만으로 계산되므로([`StripGeometry`]) 그 창을 그리지 않고도 안다.
+//!    탭줄 자리는 창 폭·전체화면 여부만으로 계산되므로([`StripGeometry`]) 그 창을 그리지 않고도 안다.
 //! 3. 결과([`Over`])를 [`TabDrag`] 에 적고 알리면 각 창의 탭줄이 그것을 보고 미리보기를 그린다. **탭 목록
 //!    자체는 놓을 때([`commit`])까지 바뀌지 않는다** — 그래서 Esc 로 언제든 되돌릴 수 있다.
 //!
@@ -387,7 +387,8 @@ fn strip_hits(session: &Session, current: &Window, cx: &mut App) -> Vec<StripHit
         let measure = |window: &Window| {
             let scale = platform::screen_scale(window);
             let viewport = window.viewport_size();
-            (platform::is_on_screen(window), platform::to_screen(window, Point::default()), viewport, scale)
+            let origin = platform::to_screen(window, Point::default());
+            (platform::is_on_screen(window), origin, viewport, scale, super::strip_geometry(window))
         };
         // 지금 이벤트를 받는 창은 이미 빌려 쓰는 중이라 핸들로 다시 열 수 없다 — 받은 `Window` 로 읽는다.
         let frame = if id == me {
@@ -395,7 +396,7 @@ fn strip_hits(session: &Session, current: &Window, cx: &mut App) -> Vec<StripHit
         } else {
             host.handle.update(cx, |_, window, _| measure(window)).ok()
         };
-        let Some((on_screen, origin, viewport, scale)) = frame else {
+        let Some((on_screen, origin, viewport, scale, geometry)) = frame else {
             continue;
         };
         if !on_screen {
@@ -406,7 +407,7 @@ fn strip_hits(session: &Session, current: &Window, cx: &mut App) -> Vec<StripHit
             origin,
             size: gpui::size(viewport.width * scale, viewport.height * scale),
             scale,
-            geometry: StripGeometry::for_width(viewport.width.as_f32()),
+            geometry,
             others,
         });
     }
@@ -487,7 +488,9 @@ fn present(session: &mut Session, cursor: Point<Pixels>, window: &mut Window, cx
                 platform::set_cloaked(window, false);
                 session.source_cloaked = false;
             }
-            platform::move_window(window, cursor - offset, cx);
+            // 타이틀바로 끌 때(OS 가 옮긴다)처럼 화면 끝 근처에서 달라붙는다.
+            let origin = platform::magnetize(window, cursor - offset);
+            platform::move_window(window, origin, cx);
         }
     }
 }
@@ -537,11 +540,12 @@ fn commit(session: &Session, cursor: Point<Pixels>, window: &mut Window, cx: &mu
             Mode::Tab => {
                 // 새 창은 원래 창의 (최대화 전) 크기로, 탭이 놓은 자리에서 커서를 물도록 연다.
                 let size = window.window_bounds().get_bounds().size;
-                let geometry = StripGeometry::for_width(size.width.as_f32());
+                let geometry = StripGeometry::for_window(size.width.as_f32(), false);
                 let body = point(px(geometry.left), px(TAB_TOP));
                 let scale = platform::display_scale_at(cursor);
                 let origin = cursor - (session.grab + body) * scale;
-                match crate::app::open_window(Some(Placement { origin, size, anchor: cursor }), vec![session.tab], cx) {
+                let placement = Placement { origin, size, anchor: cursor, maximized: false };
+                match crate::app::open_window(Some(placement), vec![session.tab], cx) {
                     Ok(()) => super::remove_tab(&source, session.tab, window, cx),
                     // 새 창을 못 열었으면 탭은 원래 창에 그대로 둔다 — 탭이 사라지지 않게.
                     Err(error) => {
@@ -575,7 +579,7 @@ mod tests {
             origin: point(px(origin.0), px(origin.1)),
             size: size(px(w * scale), px(h * scale)),
             scale,
-            geometry: StripGeometry::for_width(w),
+            geometry: StripGeometry::for_window(w, false),
             others,
         }
     }

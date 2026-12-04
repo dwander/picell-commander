@@ -1,5 +1,8 @@
 //! 탭 창 루트 뷰 — 타이틀바(탭줄) · 도구줄 · 사이드바 · 본문.
 
+use super::commands::{NewWindow, ToggleFullscreen};
+use super::esc_hold::EscHold;
+use super::{APP_NAME, window_memory};
 use crate::tabs::{TabList, TabStrip, drag, hosts};
 use crate::ui::content::content;
 use crate::ui::sidebar::sidebar;
@@ -8,8 +11,8 @@ use crate::ui::toolbar::toolbar;
 use crate::workspace::{WorkspaceId, WorkspaceStore};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AppContext as _, ClickEvent, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
-    KeyDownEvent, ParentElement as _, Pixels, Render, Styled as _, Subscription, Window, WindowId,
+    App, AppContext as _, ClickEvent, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
+    KeyDownEvent, KeyUpEvent, ParentElement as _, Pixels, Render, Styled as _, Subscription, Window, WindowId,
 };
 use gpui_component::{ActiveTheme as _, h_flex, v_flex};
 
@@ -17,11 +20,16 @@ use gpui_component::{ActiveTheme as _, h_flex, v_flex};
 struct ChromeState {
     width: Pixels,
     maximized: bool,
+    fullscreen: bool,
 }
 
 impl ChromeState {
     fn of(window: &Window) -> Self {
-        Self { width: window.viewport_size().width, maximized: window.is_maximized() }
+        Self {
+            width: window.viewport_size().width,
+            maximized: window.is_maximized(),
+            fullscreen: window.is_fullscreen(),
+        }
     }
 }
 
@@ -37,6 +45,7 @@ pub struct CommanderWindow {
     sidebar_open: bool,
     focus: FocusHandle,
     title_drag: TitleDragArmed,
+    esc_hold: EscHold,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -45,17 +54,26 @@ impl CommanderWindow {
         let strip = cx.new(|cx| TabStrip::new(tabs.clone(), window, cx));
         let drag = drag::entity(cx);
         let subscriptions = vec![
-            cx.observe(&tabs, |this, _, cx| this.sync_shown(cx)),
+            cx.observe_in(&tabs, window, |this, _, window, cx| {
+                this.sync_shown(cx);
+                this.sync_title(window, cx);
+            }),
             cx.observe(&drag, |this, _, cx| this.sync_shown(cx)),
-            cx.observe_window_activation(window, |_, window, cx| {
+            cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
                     // 겹친 창 중 어느 탭줄이 위인지 — 최근에 활성화된 창이 위다.
                     hosts::touch(window.window_handle().window_id(), cx);
+                    // 다음 실행의 첫 창은 마지막으로 쓰던 창의 자리에 열린다.
+                    window_memory::record(window, cx);
                 } else {
                     // 끌던 중 다른 앱으로 넘어갔다 — OS 가 마우스 캡처를 풀어 이벤트가 끊기므로 끌기를 되돌린다.
                     drag::cancel(window, cx);
+                    // 누르고 있던 Esc 의 키업도 이 창에 오지 않는다.
+                    this.esc_hold.release();
                 }
             }),
+            // 포커스를 쥔 요소가 사라지면 키 입력이 창 루트까지 오지 않아 단축키가 죽는다 — 루트로 되돌린다.
+            cx.on_focus_lost(window, |this, window, cx| window.focus(&this.focus, cx)),
             // 창이 닫히면 그 창 탭들의 작업공간도 지운다 — 다른 창으로 옮겨 간 탭은 이미 목록에서 빠져 있다.
             cx.on_release(|this, cx| {
                 let tabs = this.tabs.read(cx).tabs().to_vec();
@@ -66,9 +84,10 @@ impl CommanderWindow {
             cx.observe_window_appearance(window, |_, window, cx| {
                 crate::theme::on_system_appearance_changed(window, cx);
             }),
-            // 타이틀바가 쓰는 창 상태(폭 — 탭줄 자리, 최대화 — 복원 단추 모양)가 바뀔 때만 다시 그린다.
+            // 타이틀바가 쓰는 창 상태(폭·전체화면 — 탭줄 자리, 최대화 — 복원 단추 모양)가 바뀔 때만 다시 그린다.
             // 탭 하나뿐인 창을 끌면 창이 마우스 이동마다 옮겨지는데, 그때마다 창 전체를 다시 그리지 않게.
             cx.observe_window_bounds(window, |this, window, cx| {
+                window_memory::record(window, cx);
                 let chrome = ChromeState::of(window);
                 if chrome != this.chrome {
                     this.chrome = chrome;
@@ -79,7 +98,7 @@ impl CommanderWindow {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         let shown = tabs.read(cx).active();
-        Self {
+        let this = Self {
             id: window.window_handle().window_id(),
             tabs,
             strip,
@@ -88,7 +107,18 @@ impl CommanderWindow {
             sidebar_open: true,
             focus,
             title_drag: TitleDragArmed::default(),
+            esc_hold: EscHold::default(),
             _subscriptions: subscriptions,
+        };
+        this.sync_title(window, cx);
+        this
+    }
+
+    /// 창 제목 — 작업 표시줄·Alt+Tab·Mission Control 에서 창을 가려 볼 수 있게 고른 작업공간 이름을 앞에 둔다.
+    /// 끌기 미리보기는 따르지 않는다(놓기 전에는 목록이 안 바뀐다).
+    fn sync_title(&self, window: &mut Window, cx: &App) {
+        if let Some(active) = self.tabs.read(cx).active() {
+            window.set_window_title(&format!("{} - {APP_NAME}", WorkspaceStore::title(active, cx)));
         }
     }
 
@@ -120,10 +150,27 @@ impl Render for CommanderWindow {
             .bg(theme.background)
             .text_color(theme.foreground)
             .track_focus(&self.focus)
-            // Esc — 끄는 탭을 제자리로.
-            .on_key_down(cx.listener(|_, event: &KeyDownEvent, window, cx| {
-                if event.keystroke.key == "escape" && drag::cancel(window, cx) {
+            // 끄는 중이면 먼저 걷는다 — 탭 하나짜리 창을 끄는 중에 전체화면이 되면 그 창이 커서를 따라 옮겨진다.
+            .on_action(cx.listener(|_, _: &ToggleFullscreen, window, cx| {
+                drag::cancel(window, cx);
+                window.toggle_fullscreen();
+            }))
+            .on_action(cx.listener(|_, _: &NewWindow, window, cx| super::open_new_window(window, cx)))
+            // Esc — 끄는 탭을 제자리로. 끄는 탭이 없으면 길게 눌러 창을 한 칸 줄인다(전체화면 → 최대화 → 일반 창).
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key != "escape" {
+                    return;
+                }
+                if drag::cancel(window, cx) {
+                    this.esc_hold.swallow();
                     cx.stop_propagation();
+                } else {
+                    this.esc_hold.press(window, cx);
+                }
+            }))
+            .on_key_up(cx.listener(|this, event: &KeyUpEvent, _, _| {
+                if event.keystroke.key == "escape" {
+                    this.esc_hold.release();
                 }
             }))
             .child(title_bar(&self.strip, on_toggle, &self.title_drag, window, cx))

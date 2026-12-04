@@ -22,6 +22,12 @@ struct Hosts {
 
 impl Global for Hosts {}
 
+impl Hosts {
+    fn front(&self) -> Option<WindowId> {
+        self.list.iter().max_by_key(|h| h.stamp).map(|h| h.handle.window_id())
+    }
+}
+
 /// 새 창을 명부에 올린다 — 막 연 창이라 맨 위로 친다.
 pub fn register(handle: AnyWindowHandle, tabs: &Entity<TabList>, cx: &mut App) {
     let hosts = cx.default_global::<Hosts>();
@@ -48,8 +54,7 @@ pub fn touch(id: WindowId, cx: &mut App) {
         return;
     };
     // 이미 맨 위면 전역을 건드리지 않는다(쓰기만으로도 "바뀜" 으로 기록된다).
-    let top = hosts.list.iter().max_by_key(|h| h.stamp).map(|h| h.handle.window_id());
-    if top == Some(id) {
+    if hosts.front() == Some(id) {
         return;
     }
     let hosts = cx.global_mut::<Hosts>();
@@ -58,6 +63,11 @@ pub fn touch(id: WindowId, cx: &mut App) {
     if let Some(host) = hosts.list.iter_mut().find(|h| h.handle.window_id() == id) {
         host.stamp = stamp;
     }
+}
+
+/// 맨 위 창(마지막으로 쓴 창)인가.
+pub fn is_front(id: WindowId, cx: &App) -> bool {
+    cx.try_global::<Hosts>().is_some_and(|hosts| hosts.front() == Some(id))
 }
 
 /// 위에 있는 창부터.

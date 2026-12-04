@@ -8,7 +8,9 @@ param(
   # 빌드 프로필 — 기본 debug
   [string]$Profile = "debug",
   # 소스보다 오래된 exe 로도 띄운다 — 일부러 옛 빌드를 볼 때만
-  [switch]$AllowStale
+  [switch]$AllowStale,
+  # 지난 실행의 창 배치(window.json)를 남긴다 — 배치 복원을 볼 때만. 기본은 지워서 늘 같은 자리·크기로 연다.
+  [switch]$KeepState
 )
 
 $repo = (Resolve-Path "$PSScriptRoot\..").Path
@@ -28,6 +30,7 @@ if (Test-Path $endpoint) {
   }
   Remove-Item $endpoint -Force
 }
+if (-not $KeepState) { Remove-Item (Join-Path $DataDir "window.json") -Force -ErrorAction SilentlyContinue }
 
 $exe = Join-Path $target "$Profile\PicellCommander.exe"
 $build = if ($Profile -eq "debug") { "cargo build" } else { "cargo build --profile $Profile" }

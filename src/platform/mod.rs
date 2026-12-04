@@ -8,6 +8,8 @@
 //! - macOS: 포인트, 주 화면 왼쪽 위가 원점이고 y 가 아래로 커진다 — AppKit 의 전역 좌표(왼쪽 아래 원점, y 위로)를
 //!   주 화면 높이로 뒤집은 것. GPUI 를 거치지 않고 NSWindow·NSScreen 에서 직접 읽는다.
 
+mod magnet;
+
 use gpui::{App, Bounds, DisplayId, Pixels, Point, Window};
 
 /// 이 창의 논리 좌표를 화면 공간 길이로 옮기는 배율(Windows 창 배율, macOS 1).
@@ -44,6 +46,27 @@ pub fn work_area_at(point: Point<Pixels>) -> Option<Bounds<Pixels>> {
     imp::work_area_at(point)
 }
 
+/// 모니터 전체 사각형 — 화면 공간. 창 자리를 "그 모니터의 어디" 로 기억할 때 기준이 된다([`crate::app::window_memory`]).
+/// GPUI 의 모니터 좌표는 macOS 에서 원점이 모두 (0,0) 이라 쓰지 못한다.
+pub fn display_frame(id: DisplayId) -> Option<Bounds<Pixels>> {
+    imp::display_frame(id)
+}
+
+/// GPUI 에 창을 열 자리로 넘길 원점 — 화면 공간 `origin` 을 배율 `scale` 인 모니터의 GPUI 좌표로.
+///
+/// Windows 의 GPUI 는 창 자리를 **작업 공간 좌표**(주 모니터 작업 영역 왼쪽 위가 (0,0))로 읽고 쓴다 — 작업 표시줄이 위·왼쪽에
+/// 있으면 화면 공간과 그 두께만큼 어긋난다. 연 뒤 옮기는 창은 [`move_window`] 가 바로잡지만, 최대화로 여는 창은 옮길 수 없어
+/// 복원 자리(풀면 돌아갈 자리)가 처음부터 맞아야 한다.
+pub fn gpui_window_origin(origin: Point<Pixels>, scale: f32) -> Point<Pixels> {
+    imp::gpui_window_origin(origin, scale)
+}
+
+/// GPUI 가 알려 준 복원 자리(`WindowBounds` 의 원점 — 최대화·전체화면을 풀면 돌아갈 내용 왼쪽 위)를 화면 공간으로.
+/// `display` 는 창이 있는 모니터 틀([`display_frame`]) — macOS 의 GPUI 창 좌표는 그 모니터 왼쪽 위가 원점이다.
+pub fn restore_on_screen(window: &Window, restore: Point<Pixels>, display: Bounds<Pixels>) -> Point<Pixels> {
+    imp::restore_on_screen(window, restore, display)
+}
+
 /// 화면 공간 점에 창을 열 때 GPUI 에 알려 줄 모니터. 없으면 GPUI 기본(주 모니터)에 연 뒤 [`move_window`] 로 옮긴다.
 ///
 /// Windows 는 배율이 다른 모니터로 옮기면 창이 그 비율만큼 커지므로(GPUI `fast::initial_placement`) 처음부터 그 모니터에 연다.
@@ -64,6 +87,24 @@ pub const OPENS_ELSEWHERE_THEN_MOVES: bool = cfg_select! { target_os = "macos" =
 /// 빌려 쓰는 중이라 GPUI 가 받지 못한다(GPUI 의 `set_bounds` 도 같은 이유로 미룬다).
 pub fn move_window(window: &mut Window, origin: Point<Pixels>, cx: &App) {
     imp::move_window(window, origin, cx);
+}
+
+/// **OS 가** 창을 옮기는 동안 가장자리 자석([`magnet`])을 건다 — 창마다 한 번, 창을 열 때.
+///
+/// - Windows: 타이틀바 끌기는 OS 의 이동 루프가 돌려 GPUI 를 거치지 않는다. 창 프로시저를 서브클래싱해, 루프가 매 이동마다
+///   보내는 `WM_MOVING` 의 제안 사각형을 고쳐 돌려준다. 제안 사각형은 OS 가 매번 커서 위치에서 새로 계산하므로(고친 값이
+///   쌓이지 않는다) 붙은 창도 커서를 더 끌면 자연스럽게 떨어진다.
+/// - macOS: 할 일이 없다 — 창 서버가 끄는 도중에 화면 끝·Dock 윗변에서 창을 붙든다(picell-gpui 에서 실측, 사용자 결정).
+pub fn install_edge_magnet(window: &Window) {
+    imp::install_edge_magnet(window);
+}
+
+/// **앱이** 창을 옮길 때([`move_window`]) 내용 왼쪽 위 `origin`(화면 공간)을 가장자리 자석([`magnet`])에 맞춘 자리.
+///
+/// 탭 하나뿐인 창을 탭으로 끄는 것은 앱이 직접 옮기는 길이라 OS 의 이동 루프(Windows `WM_MOVING`)도, 창 서버의 붙들기(macOS)도
+/// 타지 않는다 — 같은 창을 타이틀바로 끌면 붙고 탭으로 끌면 안 붙는 일이 없게 여기서 맞춘다.
+pub fn magnetize(window: &Window, origin: Point<Pixels>) -> Point<Pixels> {
+    imp::magnetize(window, origin)
 }
 
 /// 창을 **살려 둔 채** 화면에서 감추거나 되돌린다.

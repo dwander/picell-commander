@@ -4275,6 +4275,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
+ "dirs",
  "futures",
  "gpui",
  "gpui-base",
@@ -4288,6 +4289,7 @@ dependencies = [
  "raw-window-handle",
  "regex",
  "rust-embed",
+ "serde",
  "serde_json",
  "windows 0.62.2",
 ]

@@ -136,7 +136,8 @@ Kit 기본 아이콘(`IconName::WindowClose` 등)은 그대로 쓴다.
 
 구조는 [`src/tabs/mod.rs`](src/tabs/mod.rs) 의 표. 지켜야 할 불변식:
 
-- **크롬 치수는 상수로만 정한다.** 탭줄 자리는 창 폭만으로 계산된다([`StripGeometry::for_width`](src/tabs/layout.rs)) —
+- **크롬 치수는 상수로만 정한다.** 탭줄 자리는 창 폭과 전체화면 여부만으로 계산된다([`StripGeometry::for_window`](src/tabs/layout.rs),
+  떠 있는 창은 `tabs::strip_geometry`) —
   다른 창에서 끄는 탭이 이 창 탭줄을 **그 창을 그리지 않고** 맞추기 때문이다. 타이틀바 요소 크기를 렌더에서 따로 재거나
   레이아웃 엔진(flex)에 맡기면 판정과 화면이 어긋난다. 새 요소를 타이틀바에 넣으면 [`ui::chrome`](src/ui/chrome.rs) 에 치수를 더하고
   `StripGeometry` 가 그 자리를 비키게 한다.
@@ -151,9 +152,11 @@ Kit 기본 아이콘(`IconName::WindowClose` 등)은 그대로 쓴다.
   나눈 값이라 배율이 다른 모니터의 창끼리 견줄 수 없다. 커서·창 원점은 `platform::to_screen` 으로 옮기고, 그 창의 논리 px 로
   되돌릴 땐 그 창의 배율로 나눈다(`drag::StripHit::local`).
 - **창을 옮길 땐 `platform::move_window`**, 새 창을 열 땐 `app::open_window(Some(Placement))` — GPUI `set_bounds` 는 위 테두리만큼(4px),
-  창 열기 자리는 작업 영역 기준이라 작업 표시줄만큼 어긋난다. 새 창은 놓은 자리(`Placement::anchor` = 커서)가 있는 모니터를 골라
+  창 열기 자리는 작업 공간 좌표라 작업 표시줄이 위·왼쪽이면 그만큼 어긋난다(`fit` 이 `platform::gpui_window_origin` 으로
+  옮겨 넘기고, 연 뒤 `move_window` 로 한 번 더 맞춘다). 새 창은 놓은 자리(`Placement::anchor` = 커서)가 있는 모니터를 골라
   작업 영역 안으로 당겨 연다([`app::placement`](src/app/placement.rs)) — GPUI 는 가운데가 그 모니터 밖인 자리를 버리고 가운데에 기본
-  크기로 연다. 창 왼쪽 위로 모니터를 고르면 경계 근처에 놓을 때 옆 모니터에 열린다.
+  크기로 연다. 창 왼쪽 위로 모니터를 고르면 경계 근처에 놓을 때 옆 모니터에 열린다. 탭으로 창을 끌 때는 옮기기 전에
+  `platform::magnetize` 를 거친다(아래 "창 제어" 의 가장자리 자석).
 - **macOS 는 앱이 옮긴 창을 AppKit 이 되민다** — 창이 두 디스플레이에 걸치면 WindowServer 이동 이벤트를 받은 AppKit 이 창을 원래 화면
   쪽에 다시 맞춘다(`_setFrame:fromAdjustmentToScreen:`). 탭 끌기로 모니터를 넘을 때 창·고스트가 튀며 깜빡였다. `platform::move_window`
   가 요청 직후(300ms) 그런 이동을 그 자리에서 되돌린다(macOS `hold`) — 창을 옮기는 다른 길을 만들지 않는다.
@@ -164,6 +167,33 @@ Kit 기본 아이콘(`IconName::WindowClose` 등)은 그대로 쓴다.
 - 겹친 창의 위아래는 **최근 활성화 순서**로 본다 — GPUI `window_stack` 이 Windows 에서 비어 있다.
 - 끌기 상태는 마우스가 움직일 때마다 알린다. **큰 뷰는 그걸 render 에서 읽지 않는다** — 필요한 작은 값만 관찰해 바뀔 때만
   다시 그린다(`CommanderWindow::sync_shown` 선례).
+
+## 창 제어 (picell-gpui 에서 옮겼다)
+
+- **창 배치 기억** — [`app::window_memory`](src/app/window_memory.rs). 기억은 하나, **맨 앞 창**(`hosts::is_front`)의 배치만 적는다.
+  "모니터 uuid + 그 모니터 왼쪽 위에서의 거리(논리 px)" 로 적어 모니터 배열·배율이 바뀌어도 같은 자리를 가리키고, 그 모니터가 없거나
+  작아졌으면 주 모니터 가운데·작업 영역 안으로 연다. 창이 멎고 0.5초 뒤와 앱을 끝낼 때 쓴다(`App::on_app_quit` — `Context` 판은
+  Windows 에서 안 돈다). 자리: [`data_dir`](src/data_dir.rs) 의 `window.json` — 자동화 인스턴스는 격리 폴더라 사용자 배치를 안 건드린다.
+- 창 모드 배치는 **실제 화면 자리**를 잰다(GPUI `window_bounds` 는 Windows 에서 복원 자리라 스냅한 창이면 붙이기 전 자리다).
+  최대화는 GPUI 복원 자리를 화면 공간으로 옮겨 적고(`platform::restore_on_screen`), 열 때는 `fit` 이 GPUI 좌표로 되돌려
+  (`platform::gpui_window_origin`) `WindowBounds::Maximized` 로 연다 — 옮기지 않는다. **Windows GPUI 창 좌표는 작업 공간 좌표**다
+  (주 모니터 작업 영역 왼쪽 위가 0,0 — 작업 표시줄이 위·왼쪽이면 화면 공간과 어긋난다). 전체화면은 되살리지 않고, 창마다 들고 있는
+  들어가기 전 모습(최대화였는지까지)을 적는다.
+- **첫 창 크기** — 기억이 없으면 `Placement::initial`(작은 화면은 꽉, 큰 화면은 1440×900 상한·종횡비 1.7). 자동화는 늘 1180×760.
+- **가장자리 자석** — 계산은 [`platform::magnet`](src/platform/magnet.rs)(순수). 보이는 틀(Windows DWM 테두리 포함)이 모니터·작업 영역
+  변 16px 안이면 붙는다. Windows 타이틀바 끌기는 `WM_MOVING` 서브클래스(`platform::install_edge_magnet` — `open_window` 가 건다),
+  탭으로 창을 끌 때는 `platform::magnetize`. macOS 는 OS 가 타이틀바 끌기를 붙여 주므로 탭 끌기만(메뉴 막대 아래가 위 끝).
+- **단축키** — [`app::commands`](src/app/commands.rs): 전체화면 F11 / ⌃⌘F, 새 창 Ctrl+N / ⌘N(같은 크기로 28px 계단, 작업 영역을 넘으면
+  그 축만 처음으로), ⌘Q 와 메뉴 막대(macOS). `KeyBinding::new` 는 `secondary-` 를 받지 않는다 — OS 별 상수로 쓴다(소스 규칙).
+- **전체화면** — 탭줄은 신호등 자리를 비우지 않는다(`chrome::leading_inset`). 타이틀바를 두 번 누르면 나간다. Windows 는 GPUI 가
+  비클라이언트 판정을 건너뛰어 캡션 단추가 죽으므로 [`ui::window_controls`](src/ui/window_controls.rs) 가 `on_click` 으로 처리한다
+  (가운데 단추 = 전체화면 나가기).
+- **Esc 길게 누르기** — [`app::esc_hold`](src/app/esc_hold.rs): 0.8초 누르면 전체화면 → 최대화 → 일반 창으로 한 칸. 짧은 Esc 는
+  끄는 탭 되돌리기 그대로 — 그 누름은 계속 눌러도 길게 누르기로 세지 않는다(`EscHold::swallow`). 지연 태스크로 판정한다(macOS
+  Esc 는 `is_held` 가 늘 false). 전체화면 전환은 끄는 탭을 먼저 걷는다.
+- 창 제목은 "고른 작업공간 - PiCell Commander"(`CommanderWindow::sync_title`) — 작업 표시줄·Alt+Tab 에서 창을 가린다.
+- ⚠ GPUI 는 최대화로 열기·`zoom_window` 를 `ShowWindowAsync(SW_MAXIMIZE/SW_RESTORE)` 로 한다 — **창을 활성화한다**. 격리 시험에서
+  최대화를 건드리면 사용자 포커스를 가져간다. 전체화면 전환은 `SWP_NOACTIVATE` 라 괜찮다.
 
 ## GPUI 함정 (picell-gpui 에서 밟아 본 것 중 이 앱에 걸리는 것)
 
@@ -195,6 +225,8 @@ Kit 기본 아이콘(`IconName::WindowClose` 등)은 그대로 쓴다.
 
 ### 창 (macOS)
 - GPUI 는 놓은 자리에 여는 창을 주 모니터에 연 뒤 옮긴다 — 숨긴 채 열고 옮긴 뒤 보인다(`platform::OPENS_ELSEWHERE_THEN_MOVES`).
+- 내용 높이를 짝수로 열면 창이 1pt 커진다(760 → 761, 원인 미상 — 맥 세션 실측). 홀수는 그대로라 저장한 배치로 다시 열어도
+  한 번만 커지고 멎는다. 크기를 정확히 견주는 시험은 1pt 를 봐준다.
 
 ---
 
@@ -222,12 +254,15 @@ Kit 기본 아이콘(`IconName::WindowClose` 등)은 그대로 쓴다.
 ```
 src/
 ├── main.rs          앱 진입점
-├── app/             창 열기·닫기(open_window = 창을 여는 유일한 길, placement = 모니터 맞추기), 창 루트 뷰 CommanderWindow
+├── app/             창 열기·닫기(open_window = 창을 여는 유일한 길, placement = 모니터 맞추기·첫 창 크기·계단), 창 루트 뷰 CommanderWindow,
+│                    commands(단축키·메뉴), window_memory(창 배치 기억), esc_hold(Esc 길게 누르기)
 ├── tabs/            작업공간 탭 — 탭줄·끌기·고스트 (mod.rs 의 표)
 ├── ui/              타이틀바·창 조절 단추·도구줄·사이드바·본문, 크롬 치수(chrome.rs)
 ├── dev_automation/  개발용 자동화 채널 (디버그 빌드 전용 — 격리 실행 가상 입력·가상 커서·캡처)
 ├── workspace.rs     작업공간 모델·저장소 (Global)
-├── platform/        OS 별 façade — mod.rs(공통 함수) + windows.rs·macos.rs·other.rs (화면 공간 변환, 창 옮기기·클로킹, 화면에 보이는지)
+├── platform/        OS 별 façade — mod.rs(공통 함수) + windows.rs·macos.rs·other.rs (화면 공간 변환, 창 옮기기·클로킹, 화면에 보이는지,
+│                    가장자리 자석) + magnet.rs(자석 계산)
+├── data_dir.rs      앱 데이터 폴더 (창 배치 — 자동화 인스턴스는 격리 폴더)
 ├── theme.rs         팔레트 → Kit 토큰
 └── assets.rs        앱 아이콘 (assets/icons)
 .claude/skills/handoff/   윈도우 ↔ 맥 확인 요청·결과 우편함 (/handoff, scripts/handoff.py)

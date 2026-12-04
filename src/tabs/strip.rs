@@ -20,7 +20,7 @@ use crate::assets::AppIcon;
 use crate::workspace::{WorkspaceId, WorkspaceStore};
 use gpui::{
     AnyElement, App, Context, DispatchPhase, Entity, InteractiveElement as _, IntoElement,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Render,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, canvas, div, point, px,
 };
 use gpui_component::{ActiveTheme as _, Icon, Sizable as _};
@@ -47,8 +47,8 @@ pub struct TabStrip {
     list: Entity<TabList>,
     hovered: Option<WorkspaceId>,
     slides: SlideSet<SlideKey>,
-    /// 탭 폭을 정한 창 폭 — 창 크기가 바뀌어도 폭이 같으면(높이만 바뀌거나 창이 옮겨지면) 다시 그리지 않는다.
-    window_width: Pixels,
+    /// 탭줄 자리 — 창 배치가 바뀌어도 이 값이 같으면(높이만 바뀌거나 창이 옮겨지면) 다시 그리지 않는다.
+    geometry: StripGeometry,
     _subscriptions: [Subscription; 3],
 }
 
@@ -58,11 +58,11 @@ impl TabStrip {
         let subscriptions = [
             cx.observe(&list, |_, _, cx| cx.notify()),
             cx.observe(&drag, |_, _, cx| cx.notify()),
-            // 탭 폭은 창 폭에서 나온다. gpui-fast 는 부모가 다시 그려져도 자식 뷰를 다시 그리지 않으므로 직접 본다.
+            // 탭줄 자리는 창 폭·전체화면에서 나온다. gpui-fast 는 부모가 다시 그려져도 자식 뷰를 다시 그리지 않으므로 직접 본다.
             cx.observe_window_bounds(window, |this, window, cx| {
-                let width = window.viewport_size().width;
-                if width != this.window_width {
-                    this.window_width = width;
+                let geometry = super::strip_geometry(window);
+                if geometry != this.geometry {
+                    this.geometry = geometry;
                     cx.notify();
                 }
             }),
@@ -71,7 +71,7 @@ impl TabStrip {
             list,
             hovered: None,
             slides: SlideSet::default(),
-            window_width: window.viewport_size().width,
+            geometry: super::strip_geometry(window),
             _subscriptions: subscriptions,
         }
     }
@@ -240,7 +240,7 @@ fn drag_listeners() -> impl IntoElement {
 
 impl Render for TabStrip {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let geometry = StripGeometry::for_width(self.window_width.as_f32());
+        let geometry = self.geometry;
         let (mut placed, tab_width, new_tab_x) = self.place(geometry, window, cx);
 
         // 구분선: 이웃한 두 탭이 모두 바탕 없이 글자만일 때 그 사이에만 긋는다.

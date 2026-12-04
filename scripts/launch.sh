@@ -1,7 +1,7 @@
 #!/bin/bash
 # PicellCommander 자동화 인스턴스 실행 (macOS) — launch.ps1 과 같은 일을 한다. 앱은 활성화되지 않고 뜬다.
 #
-#   launch.sh [--data-dir <폴더>] [--profile <debug|…>] [--allow-stale]
+#   launch.sh [--data-dir <폴더>] [--profile <debug|…>] [--allow-stale] [--keep-state]
 #
 # 맥은 이 폴더를 SMB 로 열기도 한다 — 빌드는 CARGO_TARGET_DIR(맥 로컬)에 두므로 실행 파일·격리 폴더도 거기서 찾는다.
 set -euo pipefail
@@ -11,11 +11,13 @@ target="${CARGO_TARGET_DIR:-$repo/target}"
 data_dir="$target/automation-data"
 profile="debug"
 allow_stale=""
+keep_state=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --data-dir) data_dir="$2"; shift 2 ;;
     --profile) profile="$2"; shift 2 ;;
     --allow-stale) allow_stale=1; shift ;;   # 일부러 옛 빌드를 볼 때만
+    --keep-state) keep_state=1; shift ;;     # 지난 실행의 창 배치(window.json)를 남긴다 — 배치 복원을 볼 때만
     *) echo "알 수 없는 인자: $1" >&2; exit 1 ;;
   esac
 done
@@ -32,6 +34,8 @@ if [ -f "$endpoint" ]; then
   fi
   rm -f "$endpoint"
 fi
+# 기본은 지난 창 배치를 지운다 — 늘 같은 자리·크기로 연다.
+[ -n "$keep_state" ] || rm -f "$data_dir/window.json"
 
 exe="$target/$profile/PicellCommander"
 if [ "$profile" = "debug" ]; then build="cargo build"; else build="cargo build --profile $profile"; fi

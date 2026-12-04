@@ -1,5 +1,6 @@
 //! [`super`] 의 macOS 구현 — 화면 공간은 주 화면 왼쪽 위 원점·y 아래로의 포인트. GPUI 창·모니터 좌표 대신 NSWindow·NSScreen 을 직접 읽는다.
 
+use super::magnet;
 use gpui::{App, Bounds, DisplayId, Pixels, Point, Window, point, px, size};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool};
@@ -88,6 +89,35 @@ pub fn work_area_at(at: Point<Pixels>) -> Option<Bounds<Pixels>> {
         }
     }
     nearest.map(|(_, visible)| visible)
+}
+
+#[link(name = "CoreGraphics", kind = "framework")]
+unsafe extern "C" {
+    /// 전역 디스플레이 좌표 — 주 디스플레이 왼쪽 위가 (0,0), y 아래로. 화면 공간과 같은 좌표계다.
+    /// (`NSRect` 는 64비트에서 `CGRect` 와 같은 배치다.)
+    fn CGDisplayBounds(display: u32) -> NSRect;
+}
+
+pub fn display_frame(id: DisplayId) -> Option<Bounds<Pixels>> {
+    // gpui_macos 의 `DisplayId` 는 `CGDirectDisplayID` 그대로다. 없는 화면이면 빈(또는 무한) 사각형이 온다.
+    let rect = unsafe { CGDisplayBounds(u64::from(id) as u32) };
+    let finite = rect.origin.x.is_finite() && rect.origin.y.is_finite();
+    (finite && rect.size.width > 0.0 && rect.size.height > 0.0).then(|| {
+        Bounds::new(
+            point(px(rect.origin.x as f32), px(rect.origin.y as f32)),
+            size(px(rect.size.width as f32), px(rect.size.height as f32)),
+        )
+    })
+}
+
+/// 화면 공간 그대로 — GPUI 가 연 뒤 옮기는 창이라([`super::OPENS_ELSEWHERE_THEN_MOVES`]) 처음 자리는 맞출 것이 없다.
+pub fn gpui_window_origin(origin: Point<Pixels>, scale: f32) -> Point<Pixels> {
+    origin / scale
+}
+
+/// GPUI 창 좌표는 그 창이 있는 모니터의 왼쪽 위가 원점이다.
+pub fn restore_on_screen(_window: &Window, restore: Point<Pixels>, display: Bounds<Pixels>) -> Point<Pixels> {
+    display.origin + restore
 }
 
 pub fn gpui_display_at(_point: Point<Pixels>, _cx: &App) -> Option<DisplayId> {
@@ -213,6 +243,41 @@ mod hold {
             let _: () = unsafe { msg_send![center, removeObserver: &*token] };
         }
     }
+}
+
+pub fn install_edge_magnet(_window: &Window) {}
+
+pub fn magnetize(window: &Window, origin: Point<Pixels>) -> Point<Pixels> {
+    let Some(ns_window) = ns_window(window) else {
+        return origin;
+    };
+    let frame: NSRect = unsafe { msg_send![ns_window, frame] };
+    // 투명 타이틀바 + 전체 크기 콘텐츠 뷰라 창 틀이 곧 보이는 사각형이고, 그 왼쪽 위가 내용 왼쪽 위다.
+    let rect = Bounds::new(origin, size(px(frame.size.width as f32), px(frame.size.height as f32)));
+    match magnet_edges(rect) {
+        Some(edges) => origin + magnet::shift(rect, &edges, magnet::ATTRACT_DISTANCE),
+        None => origin,
+    }
+}
+
+/// 창이 가장 많이 걸친 화면의 끝 — 화면 전체와 작업 영역(메뉴 막대·Dock 제외). 위쪽은 둘 다 메뉴 막대 아래다: 화면 위 끝에
+/// 붙이면 타이틀바가 메뉴 막대 뒤로 들어가 다시 잡을 수 없다.
+fn magnet_edges(rect: Bounds<Pixels>) -> Option<[Bounds<Pixels>; 2]> {
+    let primary = primary_height();
+    let covered = |frame: &Bounds<Pixels>| {
+        let shown = frame.intersect(&rect).size;
+        shown.width.as_f32().max(0.0) * shown.height.as_f32().max(0.0)
+    };
+    let (frame, visible) = screens()
+        .into_iter()
+        .map(|screen| {
+            let frame = flip(unsafe { msg_send![screen, frame] }, primary);
+            let visible = flip(unsafe { msg_send![screen, visibleFrame] }, primary);
+            (frame, visible)
+        })
+        .max_by(|(a, _), (b, _)| covered(a).total_cmp(&covered(b)))?;
+    let below_menu_bar = Bounds::from_corners(point(frame.left(), visible.top()), frame.bottom_right());
+    Some([below_menu_bar, visible])
 }
 
 pub fn set_cloaked(window: &Window, cloaked: bool) {

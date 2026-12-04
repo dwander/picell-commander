@@ -30,6 +30,9 @@ cargo build          # 기본(디버그). 자동화 채널은 debug_assertions �
 - 창은 **포커스 없이** 뜨고 콘솔 창도 만들지 않는다. 앱 출력은 격리 폴더의 `stdout.log`·`stderr.log`.
 - **소스가 exe 보다 새것이면 띄우지 않는다** — 빌드 먼저(옛 빌드로 확인하는 사고 방지). 일부러면 `-AllowStale`.
 - 같은 격리 폴더의 옛 인스턴스는 알아서 끄고 다시 띄운다(다른 PicellCommander 는 건드리지 않는다).
+- 첫 창은 늘 **1180×760, 주 모니터 가운데**다 — 앱은 마지막 창 배치를 격리 폴더의 `window.json` 에 남기는데(사용자 배치는
+  건드리지 않는다) 스크립트가 띄울 때마다 지운다. 배치 복원을 시험할 때만 `-KeepState`(맥 `--keep-state`)로 남긴다.
+  저장은 창이 멎고 0.5초 뒤라 `Stop-Process` 전에 잠깐 기다린다.
 - 끝: `Stop-Process -Id <pid>` (맥 `kill <pid>`) — **빌드 전에 꼭 끈다**(exe 잠김).
 
 ## 3. 조작 — `scripts/ctl.ps1` (맥 `scripts/ctl.sh -b "…" -b "…"`)
@@ -82,6 +85,9 @@ cargo build          # 기본(디버그). 자동화 채널은 debug_assertions �
 - 클로킹된 창(탭 하나짜리 창이 다른 탭줄 위에서 감춰진 동안)은 프레임이 안 와서 명령마다 최대 1초씩 기다린다 — 정상이다.
 - 토글은 **홀수 번**으로 확인한다.
 - **최소화된 창은 찍을 수 없다**(`shot` 이 err). 가려진 건 괜찮다.
+- **최대화는 시험하지 않는다** — GPUI 가 최대화로 열기·풀기(`zoom_window`, Esc 길게 누르기의 최대화 칸)를 `ShowWindowAsync` 로 해서
+  창이 활성화된다(사용자 포커스를 가져간다). `window.json` 에 `"maximized": true` 를 넣고 `-KeepState` 로 띄우는 것도 같다.
+  전체화면(F11·캡션 단추·타이틀바 두 번 누르기·Esc 길게)은 포커스를 건드리지 않는다.
 
 ## macOS
 
@@ -100,6 +106,12 @@ kill <launch 가 출력한 pid>
   드러낸다: `osascript -e 'tell application "System Events" to tell (first process whose unix id is <pid>) to set position of window 1 to {0, 107}'`
 - 포커스 가드는 **앱 단위**다 — 명령 실행 중에 우리 앱이 활성화되면 직전 앱을 다시 활성화한다. 시작할 때의 앱 활성화도
   자동화 모드에선 건너뛴다 — ⌘Q 는 안 먹고, 종료는 `kill` 로 한다.
+- ⚠ **전체화면(⌃⌘F) 시험** — 앱이 활성화되지 않으니 전체화면 Space 가 화면에 안 나와 프레임이 안 온다. 명령마다 프레임을 1초씩
+  기다리다 넘기므로 `key escape` 도 키다운과 키업 사이가 길어져 **Esc 길게 누르기로 판정돼 전체화면을 나가 버리고**, `shot` 은
+  "could not create image" 로 실패한다. 명령 사이(가드 1.5초 밖)에
+  `osascript -e 'tell application "System Events" to set frontmost of (first process whose unix id is <pid>) to true'` 로 앱을
+  앞으로 가져오면 정상이다 — 사용자 화면이 그 Space 로 넘어가므로 먼저 알린다. 전체화면 창 `shot` 위의 32pt 검은 띠는 창 단위
+  캡처가 붙이는 것이다(실제 화면엔 없다).
 - `drive.ps1` 은 Windows 전용이다. 맥에서 OS 경로(진짜 마우스 캡처·창 이동·디스플레이 넘나들기)는 `cliclick`(진짜 커서를
   움직인다 — 사용자에게 먼저 알린다)으로 본다. 함정(맥 세션 실측):
   - `-` 로 시작하는 좌표는 **상대값**이다 — 왼쪽 보조 모니터 같은 음수 절대 좌표는 `dm:=-40,=300` 처럼 `=` 를 붙인다.

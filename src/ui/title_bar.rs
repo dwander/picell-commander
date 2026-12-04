@@ -8,12 +8,11 @@
 //! 타이틀바 끌기를 앱에 맡기므로(`app_owns_titlebar_drag`) 누른 뒤 움직이면 `start_window_move` 를 부른다.
 //! 탭·단추는 `occlude` 로 이 층을 가린다.
 
-use super::chrome::{APP_STARTS_WINDOW_MOVE, DRAWS_WINDOW_CONTROLS, LEADING_INSET, SIDEBAR_TOGGLE_SLOT_W, TITLE_BAR_H};
+use super::chrome::{APP_STARTS_WINDOW_MOVE, DRAWS_WINDOW_CONTROLS, SIDEBAR_TOGGLE_SLOT_W, TITLE_BAR_H, leading_inset};
 use super::icon_button::icon_button;
 use super::window_controls::window_controls;
 use crate::assets::AppIcon;
-use crate::tabs::TabStrip;
-use crate::tabs::layout::StripGeometry;
+use crate::tabs::{TabStrip, strip_geometry};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, ClickEvent, Entity, InteractiveElement as _, IntoElement, MouseButton, MouseMoveEvent,
@@ -35,7 +34,7 @@ pub fn title_bar(
     cx: &App,
 ) -> impl IntoElement {
     let theme = cx.theme();
-    let geometry = StripGeometry::for_width(window.viewport_size().width.as_f32());
+    let geometry = strip_geometry(window);
 
     div()
         .id("title-bar")
@@ -51,7 +50,7 @@ pub fn title_bar(
         .child(
             div()
                 .absolute()
-                .left(px(LEADING_INSET))
+                .left(px(leading_inset(window.is_fullscreen())))
                 .top_0()
                 .w(px(SIDEBAR_TOGGLE_SLOT_W))
                 .h_full()
@@ -87,10 +86,20 @@ fn drag_layer(armed: TitleDragArmed) -> impl IntoElement {
         .absolute()
         .size_full()
         .window_control_area(WindowControlArea::Drag)
+        // 전체화면에서 두 번 누르면 나간다 — macOS 는 신호등이 감춰져 있어 타이틀바 자체에 출구를 둔다. 창 모드의 두 번 누름
+        // (최대화)은 OS 와 아래 macOS 처리기 몫이다.
+        .on_mouse_down(MouseButton::Left, |event, window, _| {
+            if event.click_count == 2 && window.is_fullscreen() {
+                window.toggle_fullscreen();
+            }
+        })
         .when(APP_STARTS_WINDOW_MOVE, |layer| {
             layer
                 .on_mouse_down(MouseButton::Left, move |event, window, _| {
-                    if event.click_count >= 2 {
+                    if window.is_fullscreen() {
+                        // 전체화면 창은 옮기거나 최대화할 수 없다.
+                        on_down.set(false);
+                    } else if event.click_count >= 2 {
                         window.titlebar_double_click();
                         on_down.set(false);
                     } else {

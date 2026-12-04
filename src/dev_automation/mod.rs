@@ -53,6 +53,14 @@ pub fn init(cx: &mut App) {
     let _ = cx;
 }
 
+/// 자동화 모드면 앱 데이터를 둘 격리 폴더 — 시험이 사용자의 데이터를 읽거나 바꾸지 않게.
+pub fn isolated_data_dir() -> Option<std::path::PathBuf> {
+    cfg_select! {
+        debug_assertions => enabled().then(data_dir),
+        _ => None,
+    }
+}
+
 /// 격리 폴더 — 스크립트가 안 넘겼으면 임시 폴더 아래.
 #[cfg(debug_assertions)]
 fn data_dir() -> std::path::PathBuf {

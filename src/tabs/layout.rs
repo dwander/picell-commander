@@ -37,7 +37,7 @@ const ATTACH_SLOP_Y: f32 = 6.0;
 const DETACH_SLOP_Y: f32 = 30.0;
 const DETACH_SLOP_X: f32 = 48.0;
 
-/// 한 창의 탭줄 자리. 창 내용 폭만 알면 정해진다 — 그 창을 그리지 않고도 계산할 수 있다.
+/// 한 창의 탭줄 자리. 창 내용 폭과 전체화면 여부만 알면 정해진다 — 그 창을 그리지 않고도 계산할 수 있다.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StripGeometry {
     /// 탭줄 왼쪽 끝(창 좌표 x) — 첫 탭 몸통이 여기서 시작한다.
@@ -47,10 +47,10 @@ pub struct StripGeometry {
 }
 
 impl StripGeometry {
-    /// 창 내용 폭으로 탭줄 자리를 정한다.
-    pub fn for_width(window_width: f32) -> Self {
+    /// 창 내용 폭과 전체화면 여부로 탭줄 자리를 정한다. 떠 있는 창의 자리는 [`super::strip_geometry`] 로 잰다.
+    pub fn for_window(window_width: f32, fullscreen: bool) -> Self {
         // 첫 탭의 왼쪽 헤일로가 사이드바 토글 칸을 침범하지 않게 퍼짐 폭만큼 띄운다.
-        let left = chrome::LEADING_INSET + chrome::SIDEBAR_TOGGLE_SLOT_W + super::shape::FLARE;
+        let left = chrome::leading_inset(fullscreen) + chrome::SIDEBAR_TOGGLE_SLOT_W + super::shape::FLARE;
         let right = window_width - chrome::WINDOW_CONTROLS_W - chrome::DRAG_RESERVE_W;
         Self { left, right: right.max(left) }
     }

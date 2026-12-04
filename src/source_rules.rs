@@ -154,6 +154,15 @@ const RULES: &[Rule] = &[
         applies: |_| true,
         allowed: &[],
     },
+    Rule {
+        name: "키 문자열에 secondary-",
+        fix: "`KeyBinding::new` 는 `secondary-` 를 받지 않는다(키맵 파일 읽기 전용) — 앱이 시작하자마자 패닉한다. \
+              OS 마다 갈리는 키는 `cfg_select!` 상수로(`app::commands` 선례)",
+        pattern: r#""secondary-"#,
+        // 자동화 채널의 `key` 명령은 OS 를 알려 주며 풀어서(`parse_with_os`) 받는다.
+        applies: |path| !path.starts_with("dev_automation/"),
+        allowed: &[],
+    },
     // ── 탭 시스템·창 관문 (CLAUDE.md "탭 시스템") ──
     Rule {
         name: "OS API 를 façade 밖에서",

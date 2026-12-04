@@ -33,6 +33,11 @@ pub fn init(cx: &mut App) {
     drag::init(cx);
 }
 
+/// 떠 있는 창의 탭줄 자리 — 타이틀바·탭줄·끌기 판정이 같은 값을 본다.
+pub fn strip_geometry(window: &Window) -> layout::StripGeometry {
+    layout::StripGeometry::for_window(window.viewport_size().width.as_f32(), window.is_fullscreen())
+}
+
 /// 창의 탭 목록에서 탭을 뺀다 — 목록이 비면 그 창을 닫고 `true`. 탭 닫기와 다른 창으로 옮기기가 같이 쓴다.
 fn remove_tab(list: &Entity<TabList>, tab: WorkspaceId, window: &mut Window, cx: &mut App) -> bool {
     let empty = list.update(cx, |list, cx| {

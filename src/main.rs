@@ -8,6 +8,7 @@
 
 mod app;
 mod assets;
+mod data_dir;
 mod dev_automation;
 mod platform;
 #[cfg(test)]
