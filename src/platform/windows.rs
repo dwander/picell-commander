@@ -8,7 +8,7 @@ use windows::Win32::Graphics::Dwm::{
     DWMWA_CLOAK, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute, DwmSetWindowAttribute,
 };
 use windows::Win32::Graphics::Gdi::{
-    ClientToScreen, GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
+    ClientToScreen, GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTONULL, MONITORINFO, MonitorFromPoint,
     MonitorFromRect,
 };
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, GetDpiForWindow, GetSystemMetricsForDpi, MDT_EFFECTIVE_DPI};
@@ -105,9 +105,12 @@ pub fn display_frame(id: DisplayId) -> Option<Bounds<Pixels>> {
 }
 
 pub fn gpui_display_at(point: Point<Pixels>, cx: &App) -> Option<DisplayId> {
-    // GPUI 모니터 좌표는 "물리 px ÷ 그 모니터 배율" 이다.
-    let anchor = point / display_scale_at(point);
-    cx.displays().into_iter().find(|display| display.bounds().contains(&anchor)).map(|display| display.id())
+    // 모니터는 OS 에 물리 px 로 묻는다 — GPUI 모니터 좌표("물리 px ÷ 그 모니터 배율")는 배율이 섞이면 모니터끼리 겹친다
+    // (100% 모니터 0..2560 과 그 오른쪽 150% 모니터 1707..3413). 그걸로 고르면 150% 모니터에 놓은 탭 창이 100% 모니터의
+    // 기본 자리에 열렸다가 옮겨지며 1.5배로 커졌다. gpui_windows 의 `DisplayId` 는 `HMONITOR` 값 그대로다.
+    let monitor = unsafe { MonitorFromPoint(to_point(point), MONITOR_DEFAULTTONULL) };
+    let wanted = monitor.0 as u64;
+    cx.displays().into_iter().map(|display| display.id()).find(|&id| u64::from(id) == wanted)
 }
 
 pub fn move_window(window: &mut Window, origin: Point<Pixels>, cx: &App) {

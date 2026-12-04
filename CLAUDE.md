@@ -150,7 +150,8 @@ Kit 기본 아이콘(`IconName::WindowClose` 등)은 그대로 쓴다.
 - **창 감추기는 클로킹**([`platform::set_cloaked`](src/platform/mod.rs)) — 숨기거나 닫으면 마우스 캡처가 끊겨 끌기가 멈춘다.
 - **창 사이 위치는 화면 공간으로 견준다**([`platform`](src/platform/mod.rs) 모듈 문서) — GPUI 창 좌표는 Windows 에서 창마다 배율로
   나눈 값이라 배율이 다른 모니터의 창끼리 견줄 수 없다. 커서·창 원점은 `platform::to_screen` 으로 옮기고, 그 창의 논리 px 로
-  되돌릴 땐 그 창의 배율로 나눈다(`drag::StripHit::local`).
+  되돌릴 땐 그 창의 배율로 나눈다(`drag::StripHit::local`). GPUI 모니터 좌표도 모니터마다 "물리 px ÷ 그 배율" 이라 배율이 섞이면
+  모니터끼리 겹친다 — 모니터는 OS 에 물리 px 로 묻는다(`platform::gpui_display_at`).
 - **창을 옮길 땐 `platform::move_window`**, 새 창을 열 땐 `app::open_window(Some(Placement))` — GPUI `set_bounds` 는 위 테두리만큼(4px),
   창 열기 자리는 작업 공간 좌표라 작업 표시줄이 위·왼쪽이면 그만큼 어긋난다(`fit` 이 `platform::gpui_window_origin` 으로
   옮겨 넘기고, 연 뒤 `move_window` 로 한 번 더 맞춘다). 새 창은 놓은 자리(`Placement::anchor` = 커서)가 있는 모니터를 골라
