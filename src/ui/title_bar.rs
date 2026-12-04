@@ -9,6 +9,7 @@
 //! 탭·단추는 `occlude` 로 이 층을 가린다.
 
 use super::chrome::{APP_STARTS_WINDOW_MOVE, DRAWS_WINDOW_CONTROLS, SIDEBAR_TOGGLE_SLOT_W, TITLE_BAR_H, leading_inset};
+use super::frame_edge::FRAME_EDGE;
 use super::icon_button::icon_button;
 use super::window_controls::window_controls;
 use crate::assets::AppIcon;
@@ -45,8 +46,16 @@ pub fn title_bar(
         .bg(theme.title_bar)
         .text_color(theme.tab_foreground)
         .child(drag_layer(drag_armed.clone()))
-        // 틀과 도구줄 사이 선 — 탭줄보다 먼저 칠해 고른 탭이 덮어 끊는다.
-        .child(div().absolute().left_0().right_0().bottom_0().h(px(1.0)).bg(theme.title_bar_border))
+        // 틀 경계의 선들 — 탭줄보다 먼저 칠한다. 고른 탭은 이 선들을 덮고 자기 윤곽을 따라 이어 긋는다(`tabs::tab_chip`).
+        .children(FRAME_EDGE.lines(window, cx).into_iter().map(|line| {
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .bottom(px(line.offset - line.width / 2.0))
+                .h(px(line.width))
+                .bg(line.color)
+        }))
         .child(
             div()
                 .absolute()

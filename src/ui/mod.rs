@@ -2,6 +2,7 @@
 
 pub mod chrome;
 pub mod content;
+pub mod frame_edge;
 pub mod icon_button;
 pub mod sidebar;
 pub mod title_bar;

@@ -3,9 +3,14 @@
 //! 몸통 사각형 안에 아이콘·이름·닫기 단추를 놓는다. 바탕은 탭줄에 붙어 있으면 [`super::shape`] 의 헤일로
 //! 경로(몸통 밖으로 넘치므로 부모가 자르지 않아야 한다), 떨어져 떠 있으면([`TabChip::floating`]) 네 모서리가
 //! 같게 둥근 사각형이다.
+//!
+//! 틀 경계의 선들([`FrameEdge`] — 경계선·하이라이트)은 탭줄에 붙은 탭이 자기 몫을 긋는다([`TabChip::frame_edge`]) — 고른
+//! 탭은 타이틀바의 곧은 선을 덮고 자기 윤곽을 따라 감싸고, 호버 탭은 바탕이 덮은 자리에 곧은 선을 다시 긋는다(틀 위에
+//! 떠 있다).
 
 use super::shape;
 use crate::assets::AppIcon;
+use crate::ui::frame_edge::FrameEdge;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, Bounds, ClickEvent, ElementId, Hsla, InteractiveElement as _, IntoElement, MouseButton,
@@ -51,6 +56,7 @@ pub struct TabChip {
     title: SharedString,
     tone: TabTone,
     separator: bool,
+    frame_edge: FrameEdge,
     floating: bool,
     compact: bool,
     on_close: Option<CloseHandler>,
@@ -63,6 +69,7 @@ impl TabChip {
             title: title.into(),
             tone,
             separator: false,
+            frame_edge: FrameEdge::default(),
             floating: false,
             compact: false,
             on_close: None,
@@ -72,6 +79,12 @@ impl TabChip {
     /// 몸통 왼쪽 끝에 이웃 탭과의 구분선을 긋는다.
     pub fn separator(mut self, show: bool) -> Self {
         self.separator = show;
+        self
+    }
+
+    /// 틀 경계의 선들 중 이 탭이 그을 몫 — 탭줄에 붙은 탭만. 타이틀바가 긋는 것과 같은 값을 넘긴다.
+    pub fn frame_edge(mut self, edge: FrameEdge) -> Self {
+        self.frame_edge = edge;
         self
     }
 
@@ -97,7 +110,8 @@ impl TabChip {
 }
 
 impl RenderOnce for TabChip {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let edge_lines = self.frame_edge.lines(window, cx);
         let theme = cx.theme();
         let fill_color: Option<Hsla> = match self.tone {
             TabTone::Plain => None,
@@ -106,9 +120,10 @@ impl RenderOnce for TabChip {
         };
         let fg = if self.tone == TabTone::Active { theme.tab_active_foreground } else { theme.tab_foreground };
         let separator_color = theme.tab_foreground.opacity(SEPARATOR_ALPHA);
+        // 떠 있는 탭의 외곽선은 틀 경계선과 같은 색이다 — 둘 다 틀과 면 사이 경계.
         let outline_color = theme.title_bar_border;
         let close_hover = theme.secondary_hover;
-        let (separator, floating) = (self.separator, self.floating);
+        let (tone, separator, floating) = (self.tone, self.separator, self.floating);
 
         let backdrop = canvas(
             |_, _, _| {},
@@ -123,6 +138,19 @@ impl RenderOnce for TabChip {
                     && let Some(path) = shape::fill_path(bounds)
                 {
                     window.paint_path(path, color);
+                }
+                for line in &edge_lines {
+                    match tone {
+                        TabTone::Active => {
+                            if let Some(path) = shape::stroke_path(bounds, line.offset, line.width) {
+                                window.paint_path(path, line.color);
+                            }
+                        }
+                        TabTone::Hovered => {
+                            window.paint_quad(fill(shape::base_line(bounds, line.offset, line.width), line.color));
+                        }
+                        TabTone::Plain => {}
+                    }
                 }
                 if separator {
                     let top = bounds.top() + px(SEPARATOR_INSET_Y);

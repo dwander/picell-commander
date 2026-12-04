@@ -161,6 +161,11 @@ Kit 기본 아이콘(`IconName::WindowClose` 등)은 그대로 쓴다.
 - **macOS 는 앱이 옮긴 창을 AppKit 이 되민다** — 창이 두 디스플레이에 걸치면 WindowServer 이동 이벤트를 받은 AppKit 이 창을 원래 화면
   쪽에 다시 맞춘다(`_setFrame:fromAdjustmentToScreen:`). 탭 끌기로 모니터를 넘을 때 창·고스트가 튀며 깜빡였다. `platform::move_window`
   가 요청 직후(300ms) 그런 이동을 그 자리에서 되돌린다(macOS `hold`) — 창을 옮기는 다른 길을 만들지 않는다.
+- **틀 경계 선**([`ui::frame_edge`](src/ui/frame_edge.rs) — 경계선·하이라이트, 어느 것을 긋는지는 디자인 변형으로 `FRAME_EDGE` 한
+  곳에서 고른다. 사용자 설정이 아니다) — 본문 가장자리에서 틀 쪽으로 하이라이트 → 경계선 차례로 쌓인다. 타이틀바가 창 폭 전체에
+  곧은 선을 먼저 긋고, 탭이 자기 몫을 그 위에 긋는다: 고른 탭은 외곽선을 선마다 틀 쪽으로 민 열린 경로(`shape::stroke_path`) — 양 끝이
+  곧은 선 한가운데에 닿아 한 줄로 감싼다. 호버 탭은 바탕이 덮은 자리에 곧은 선을 다시 긋는다(`shape::base_line`). 두께는 둘 다
+  `chrome::frame_line_width`(물리 px 정수) — 벡터 경로는 레이아웃 길이처럼 물리 px 로 반올림되지 않아 따로 재면 이음매가 어긋난다.
 - **탭이 많으면 크롬처럼 고르게 줄어든다** — 바닥 폭(`TAB_FLOOR_W`)까지, 좁으면 아이콘만(고른 탭은 닫기 단추만), 그래도 넘치면
   탭 자리 끝에서 자른다. [+] 단추와 창 끌기 자리·창 조절 단추는 늘 남는다.
 - 끌기는 원래 창이 닫히면(`drag::window_closed`) 걷고, 원래 창이 활성을 잃으면(다른 앱 전환 — 마우스 캡처가 풀린다) 취소한다.
@@ -266,7 +271,7 @@ src/
 ├── app/             창 열기·닫기(open_window = 창을 여는 유일한 길, placement = 모니터 맞추기·첫 창 크기·계단), 창 루트 뷰 CommanderWindow,
 │                    commands(단축키·메뉴), window_memory(창 배치 기억), esc_hold(Esc 길게 누르기)
 ├── tabs/            작업공간 탭 — 탭줄·끌기·고스트 (mod.rs 의 표)
-├── ui/              타이틀바·창 조절 단추·도구줄·사이드바·본문, 크롬 치수(chrome.rs)
+├── ui/              타이틀바·창 조절 단추·도구줄·사이드바·본문, 크롬 치수(chrome.rs), 틀 경계 선(frame_edge.rs)
 ├── dev_automation/  개발용 자동화 채널 (디버그 빌드 전용 — 격리 실행 가상 입력·가상 커서·캡처)
 ├── workspace.rs     작업공간 모델·저장소 (Global)
 ├── platform/        OS 별 façade — mod.rs(공통 함수) + windows.rs·macos.rs·other.rs (화면 공간 변환, 창 옮기기·클로킹, 화면에 보이는지,

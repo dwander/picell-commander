@@ -17,6 +17,7 @@ use super::shape::FLARE;
 use super::tab_chip::{CLOSE_MIN_W, TabChip, TabTone};
 use super::tween::SlideSet;
 use crate::assets::AppIcon;
+use crate::ui::frame_edge::FRAME_EDGE;
 use crate::workspace::{WorkspaceId, WorkspaceStore};
 use gpui::{
     AnyElement, App, Context, DispatchPhase, Entity, InteractiveElement as _, IntoElement,
@@ -169,6 +170,7 @@ impl TabStrip {
             && (placed.tone == TabTone::Active || (placed.tone == TabTone::Hovered && tab_width >= CLOSE_MIN_W));
         let mut chip = TabChip::new(("tab-close", id.as_u64()), title, placed.tone)
             .separator(separator)
+            .frame_edge(FRAME_EDGE)
             .compact(tab_width < TAB_COMPACT_W);
         if closable {
             let list = self.list.clone();

@@ -6,21 +6,25 @@
 //! - **틀**(`title_bar`) — 탭줄 바탕. 가장 낮은 면.
 //! - **탭 호버**(`tab`) — 틀과 본문 사이 톤. 고르지 않은 탭에 마우스를 올렸을 때만 보인다.
 //! - **본문**(`background` = `tab_active`) — 고른 탭과 그 아래 도구줄·내용이 한 면으로 이어진다.
+//!
+//! Kit 토큰에 맞는 자리가 없는 색은 팔레트에서 바로 읽는 함수로 낸다([`surface_highlight`]).
 
-use gpui::{App, SharedString, Window};
-use gpui_component::{Theme, ThemeConfig, ThemeConfigColors, ThemeMode};
+use gpui::{App, Hsla, Rgba, SharedString, Window};
+use gpui_component::{ActiveTheme as _, Theme, ThemeConfig, ThemeConfigColors, ThemeMode};
 use std::rc::Rc;
 
 /// 한 테마의 색 — 바닥(틀)에서 위(본문)로 갈수록 본문 쪽에 가까워진다.
 struct Palette {
     /// 탭줄·창 틀.
     frame: &'static str,
-    /// 틀 아래 경계선(고른 탭이 덮어 끊는다).
+    /// 틀 경계선 — 틀 아래 끝, 켜면 고른 탭 윤곽을 따라 감싼다([`crate::ui::frame_edge`]). 떠 있는 탭의 외곽선도 이 색.
     frame_border: &'static str,
     /// 고르지 않은 탭의 호버 면.
     tab_hover: &'static str,
     /// 본문 — 고른 탭·도구줄·내용 바탕.
     surface: &'static str,
+    /// 본문 가장자리의 하이라이트 선 — 본문보다 한 단계 밝다([`crate::ui::frame_edge`]).
+    surface_highlight: &'static str,
     /// 사이드바 바탕.
     sidebar: &'static str,
     /// 사이드바·목록 항목 호버.
@@ -43,6 +47,7 @@ const DARK: Palette = Palette {
     frame_border: "#111113",
     tab_hover: "#26262A",
     surface: "#2C2C31",
+    surface_highlight: "#4A4A52",
     sidebar: "#26262A",
     hover: "#36363C",
     border: "#1E1E21",
@@ -61,6 +66,8 @@ const LIGHT: Palette = Palette {
     frame_border: "#C7CCD2",
     tab_hover: "#E9ECEF",
     surface: "#FFFFFF",
+    // 본문이 이미 가장 밝은 흰색이라 더 밝은 단계가 없다 — 하이라이트는 본문과 같아 보이지 않는다.
+    surface_highlight: "#FFFFFF",
     sidebar: "#F3F4F6",
     hover: "#E6E8EB",
     border: "#E1E4E8",
@@ -73,6 +80,20 @@ const LIGHT: Palette = Palette {
     on_danger: "#FFFFFF",
     selection: "#2F6FEB33",
 };
+
+/// 지금 외관(밝음·어두움)의 팔레트.
+fn palette(cx: &App) -> &'static Palette {
+    if cx.theme().is_dark() { &DARK } else { &LIGHT }
+}
+
+fn color(hex: &str) -> Hsla {
+    Rgba::try_from(hex).map(Into::into).unwrap_or_default()
+}
+
+/// 본문 가장자리의 하이라이트 선 색 — 본문보다 한 단계 밝다.
+pub fn surface_highlight(cx: &App) -> Hsla {
+    color(palette(cx).surface_highlight)
+}
 
 /// 팔레트를 Kit 토큰으로 매핑한다. 지정하지 않은 토큰은 Kit 이 기준 색에서 파생한다.
 fn build_config(name: &str, mode: ThemeMode, p: &Palette) -> ThemeConfig {
@@ -139,4 +160,16 @@ pub fn init(cx: &mut App) {
 pub fn on_system_appearance_changed(window: &mut Window, cx: &mut App) {
     Theme::sync_system_appearance(Some(window), cx);
     cx.refresh_windows();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn palette_only_colors_parse() {
+        for palette in [&DARK, &LIGHT] {
+            assert!(Rgba::try_from(palette.surface_highlight).is_ok());
+        }
+    }
 }
