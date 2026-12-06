@@ -42,7 +42,7 @@ struct Palette {
     well_header: &'static str,
     /// 입력칸 — 주소줄·검색칸 바탕.
     field: &'static str,
-    /// 면 사이 경계 — 판 테두리, 사이드바 오른쪽, 도구줄 아래.
+    /// 면 사이 경계 — 판 테두리, 구분선([`crate::ui::divider::Divider`]).
     border: &'static str,
     /// 입력칸·단추 테두리, 초점 받은 판 테두리 — 만질 수 있음이 보여야 한다.
     control_border: &'static str,

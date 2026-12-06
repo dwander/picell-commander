@@ -4,6 +4,7 @@ use super::commands::{NewWindow, ToggleFullscreen};
 use super::esc_hold::EscHold;
 use super::{APP_NAME, window_memory};
 use crate::tabs::{TabList, TabStrip, drag, hosts};
+use crate::ui::GUTTER;
 use crate::ui::content::content;
 use crate::ui::sidebar::sidebar;
 use crate::ui::title_bar::{TitleDragArmed, title_bar};
@@ -12,7 +13,7 @@ use crate::workspace::{WorkspaceId, WorkspaceStore};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, AppContext as _, ClickEvent, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
-    KeyDownEvent, KeyUpEvent, ParentElement as _, Pixels, Render, Styled as _, Subscription, Window, WindowId,
+    KeyDownEvent, KeyUpEvent, ParentElement as _, Pixels, Render, Styled as _, Subscription, Window, WindowId, px,
 };
 use gpui_component::{ActiveTheme as _, h_flex, v_flex};
 
@@ -176,13 +177,22 @@ impl Render for CommanderWindow {
                 }
             }))
             .child(title_bar(&self.strip, on_toggle, &self.title_drag, window, cx))
-            .child(toolbar(workspace.as_ref(), cx))
+            // 본문 — 둘레와 조각 사이 여백은 여기서 한 번만 준다(`ui::GUTTER`). 조각은 바깥 여백을 갖지 않는다.
             .child(
-                h_flex()
+                v_flex()
                     .flex_1()
                     .min_h_0()
-                    .when(self.sidebar_open, |row| row.child(sidebar(cx)))
-                    .child(content(workspace.as_ref(), cx)),
+                    .p(px(GUTTER))
+                    .gap(px(GUTTER))
+                    .child(toolbar(workspace.as_ref(), cx))
+                    .child(
+                        h_flex()
+                            .flex_1()
+                            .min_h_0()
+                            .gap(px(GUTTER))
+                            .when(self.sidebar_open, |row| row.child(sidebar(cx)))
+                            .child(content(workspace.as_ref(), cx)),
+                    ),
             )
     }
 }

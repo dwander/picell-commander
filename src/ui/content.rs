@@ -1,7 +1,9 @@
 //! 본문 — 고른 작업공간의 두 판 목록 목업 (프로토타입: 파일 목록은 가짜 데이터).
 //!
-//! 판은 본문 면에 파인 우물(`theme.colors.list` — [`crate::theme`])이다. 판 사이·둘레 여백은 본문 면 그대로.
+//! 판은 본문 면에 파인 우물(`theme.colors.list` — [`crate::theme`])이다. 판 사이·둘레 여백은 본문 면 그대로 —
+//! 둘레는 감싸는 쪽이 준다([`super::GUTTER`]).
 
+use super::GUTTER;
 use crate::assets::AppIcon;
 use crate::workspace::Workspace;
 use gpui::{
@@ -42,8 +44,7 @@ pub fn content(workspace: Option<&Workspace>, cx: &App) -> impl IntoElement {
         .flex_1()
         .min_w_0()
         .h_full()
-        .p_2()
-        .gap_2()
+        .gap(px(GUTTER))
         .child(pane("left-pane", location, true, cx))
         .child(pane("right-pane", SECOND_PANE_LOCATION.into(), false, cx))
 }

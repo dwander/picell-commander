@@ -89,6 +89,14 @@ const RULES: &[Rule] = &[
         allowed: &[],
     },
     Rule {
+        name: "한쪽 테두리로 구분선",
+        fix: "규칙 22 — 면을 나누는 선은 `ui::divider::Divider`(탭 하이라이트와 연동되는 겹선)로 긋는다",
+        pattern: r"\.border_[tblrxy]_",
+        applies: |_| true,
+        // 우물(파일 목록 판) 안 열 머리 밑선 — 하이라이트가 본문 면 기준 색이라 우물에 맞지 않는다(규칙 22 예외).
+        allowed: &[("ui/content.rs", 1)],
+    },
+    Rule {
         name: "런타임 cfg!(target_os)",
         fix: "규칙 12 — OS 분기는 `#[cfg(target_os)]` 로 façade(platform/) 뒤에, 값 하나면 `cfg_select!` 상수로 — 이름은 \
               OS 가 아니라 할 수 있는 일로(`chrome::DRAWS_WINDOW_CONTROLS` 처럼). 런타임 `cfg!` 는 호출부에 OS 가 샌다",

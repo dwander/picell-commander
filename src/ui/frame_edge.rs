@@ -11,7 +11,7 @@
 //! 긋는다(`tabs::tab_chip` — 고른 탭은 자기 윤곽을 따라 감싸고, 틀 위에 떠 있는 호버 탭은 바탕이 덮은 자리에 곧은 선을
 //! 다시 긋는다). 두 쪽이 같은 값([`FrameEdge::lines`])을 읽어야 이음매가 맞는다.
 
-use super::chrome::frame_line_width;
+use super::chrome::hairline_width;
 use crate::theme;
 use gpui::{App, Hsla, Window};
 use gpui_component::ActiveTheme as _;
@@ -40,7 +40,7 @@ impl FrameEdge {
     /// 그을 선들 — 본문 가장자리에서 바깥으로(하이라이트 → 경계선).
     pub fn lines(self, window: &Window, cx: &App) -> Vec<EdgeLine> {
         stack(
-            frame_line_width(window.scale_factor()),
+            hairline_width(window.scale_factor()),
             [
                 (self.highlight, theme::app_colors(cx).surface_highlight),
                 (self.line, cx.theme().title_bar_border),

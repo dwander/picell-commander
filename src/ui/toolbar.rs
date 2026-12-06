@@ -9,9 +9,7 @@ use crate::workspace::Workspace;
 use gpui::{App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, div, px};
 use gpui_component::{ActiveTheme as _, Icon, Sizable as _, h_flex};
 
-/// 도구줄 높이.
-const TOOLBAR_H: f32 = 44.0;
-/// 경로·검색 칸 높이와 모서리.
+/// 경로·검색 칸 높이와 모서리 — 도구줄 높이는 이 칸·단추 높이 그대로다(둘레 여백은 감싸는 쪽이 준다 — [`super::GUTTER`]).
 const FIELD_H: f32 = 30.0;
 const FIELD_RADIUS: f32 = 8.0;
 /// 검색 칸 폭.
@@ -50,13 +48,8 @@ pub fn toolbar(workspace: Option<&Workspace>, cx: &App) -> impl IntoElement {
 
     h_flex()
         .flex_shrink_0()
-        .h(px(TOOLBAR_H))
-        .px_2()
         .gap_1()
         .items_center()
-        .bg(theme.background)
-        .border_b_1()
-        .border_color(theme.border)
         .child(icon_button("nav-back", AppIcon::ArrowLeft, hover))
         .child(icon_button("nav-forward", AppIcon::ArrowRight, hover))
         .child(icon_button("nav-up", AppIcon::ArrowUp, hover))

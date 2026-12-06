@@ -2,6 +2,7 @@
 //!
 //! 아래 끝에 바닥글 — 설정 단추(목업: 동작 없음)와 테마 토글([`super::theme_switch`]).
 
+use super::GUTTER;
 use super::theme_switch::theme_switch;
 use crate::assets::AppIcon;
 use gpui::{
@@ -10,8 +11,8 @@ use gpui::{
 };
 use gpui_component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 
-/// 사이드바 폭.
-pub const SIDEBAR_W: f32 = 220.0;
+/// 사이드바 폭 — 항목 폭 그대로다. 둘레 여백은 감싸는 쪽이 준다([`super::GUTTER`]).
+pub const SIDEBAR_W: f32 = 204.0;
 /// 항목 높이·모서리.
 const ITEM_H: f32 = 28.0;
 const ITEM_RADIUS: f32 = 6.0;
@@ -39,15 +40,13 @@ pub fn sidebar(cx: &App) -> impl IntoElement {
         .w(px(SIDEBAR_W))
         .h_full()
         .flex_shrink_0()
+        .gap(px(GUTTER))
         .bg(cx.theme().sidebar)
-        .border_r_1()
-        .border_color(cx.theme().sidebar_border)
         .child(
             v_flex()
                 .flex_1()
                 .min_h_0()
                 .overflow_hidden()
-                .p_2()
                 .gap_4()
                 .child(section("favorites", "즐겨찾기", FAVORITES, cx))
                 .child(section("drives", "이 PC", DRIVES, cx)),
@@ -55,7 +54,7 @@ pub fn sidebar(cx: &App) -> impl IntoElement {
         .child(footer(cx))
 }
 
-/// 바닥글 — 설정 단추와 테마 토글.
+/// 바닥글 — 설정 단추와 테마 토글. 위 목록과 선으로 나누지 않는다(나눌 땐 `Divider` — 규칙 22).
 fn footer(cx: &App) -> impl IntoElement {
     let theme = cx.theme();
     let settings = h_flex()
@@ -77,11 +76,8 @@ fn footer(cx: &App) -> impl IntoElement {
 
     h_flex()
         .flex_shrink_0()
-        .p_2()
         .gap_2()
         .items_center()
-        .border_t_1()
-        .border_color(theme.sidebar_border)
         .child(settings)
         .child(theme_switch(cx))
 }
