@@ -3,14 +3,14 @@
 //! 판을 누르면 그 판이 초점을 받는다 — 빈 자리면 고름을 걷고, 행이면 그 항목을 고른다(Ctrl·⌘ 는 넣고 빼기).
 //! 초점 판은 경로 머리 위 끝에 강조색 굵은 선(명령 모음 밑선 위에 겹친다)이 서고, 폴더 아이콘이 강조색·경로가 본문 글자색이 된다.
 
-use super::selection::Selection;
-use super::{Side, Workbench};
+use super::Workbench;
 use crate::assets::AppIcon;
 use crate::ui::divider::Divider;
+use crate::workspace::{Pane, Side};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Context, Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _, SharedString,
-    Styled as _, div, px,
+    Context, Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _, Styled as _,
+    div, px,
 };
 use gpui_component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 
@@ -54,14 +54,9 @@ pub const ENTRIES: &[Entry] = &[
     Entry { icon: AppIcon::FileText, name: "README.txt", kind: "텍스트 문서", modified: "2026-07-01 09:00", size: "2 KB" },
 ];
 
-pub fn file_pane(
-    side: Side,
-    location: SharedString,
-    focused: bool,
-    selection: &Selection,
-    cx: &Context<Workbench>,
-) -> impl IntoElement {
+pub fn file_pane(side: Side, pane: &Pane, focused: bool, cx: &Context<Workbench>) -> impl IntoElement {
     let theme = cx.theme();
+    let selection = &pane.selection;
     let (icon_color, path_color) =
         if focused { (theme.primary, theme.foreground) } else { (theme.muted_foreground, theme.muted_foreground) };
 
@@ -80,7 +75,7 @@ pub fn file_pane(
                 .whitespace_nowrap()
                 .text_ellipsis()
                 .text_color(path_color)
-                .child(location),
+                .child(pane.location.clone()),
         );
 
     let column_header = columns("이름", "수정한 날짜", "크기")
@@ -102,20 +97,20 @@ pub fn file_pane(
             div().text_color(theme.muted_foreground).child(entry.modified),
             div().text_color(theme.muted_foreground).child(entry.size),
         )
-        .id((side.id(), i))
+        .id((pane_id(side), i))
         .h(px(ROW_H))
         .text_sm()
-            .when(selected, |row| row.bg(theme.list_active))
-            .when(!selected, |row| row.hover(|style| style.bg(theme.list_hover)))
-            // 판의 빈 자리 누름(고름 걷기)까지 가지 않게 여기서 멈춘다.
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |this, event: &MouseDownEvent, _, cx| {
-                    let toggle = event.modifiers.secondary(cx);
-                    this.click_entry(side, i, toggle, cx);
-                    cx.stop_propagation();
-                }),
-            )
+        .when(selected, |row| row.bg(theme.list_active))
+        .when(!selected, |row| row.hover(|style| style.bg(theme.list_hover)))
+        // 판의 빈 자리 누름(고름 걷기)까지 가지 않게 여기서 멈춘다.
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                let toggle = event.modifiers.secondary(cx);
+                this.click_entry(side, i, toggle, cx);
+                cx.stop_propagation();
+            }),
+        )
     });
 
     v_flex()
@@ -134,6 +129,14 @@ pub fn file_pane(
         .when(focused, |pane| {
             pane.child(div().absolute().top_0().left_0().right_0().h(px(FOCUS_LINE_W)).bg(theme.primary))
         })
+}
+
+/// 행 id 에 섞어 쓸 판 이름.
+fn pane_id(side: Side) -> &'static str {
+    match side {
+        Side::Left => "left-pane",
+        Side::Right => "right-pane",
+    }
 }
 
 /// 이름·날짜·크기 칸이 늘어선 한 줄 — 열 머리와 행이 같이 써서 칸 자리가 똑같이 계산된다(행의 아이콘은 이름 칸 안에 든다).

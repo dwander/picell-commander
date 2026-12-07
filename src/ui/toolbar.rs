@@ -2,12 +2,17 @@
 //! 있다([`super::workbench`]) — 이 줄은 "어디를 보나" 만 맡는다.
 //!
 //! 주소줄·검색칸은 테두리 없이 본문에서 한 단계 파인 면(`AppColors::field` — [`crate::theme`])으로만 읽힌다.
+//!
+//! 주소줄은 초점 판의 위치다. 판 상태(작업공간의 판 엔티티 — [`crate::workspace::Panes`])를 render 에서 읽는 작은 뷰라,
+//! 판을 누를 때 창 전체가 아니라 이 줄만 다시 그려진다.
 
 use super::icon_button::icon_button;
 use crate::assets::AppIcon;
 use crate::theme;
-use crate::workspace::Workspace;
-use gpui::{App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, div, px};
+use crate::workspace::Panes;
+use gpui::{
+    App, Context, Div, Entity, IntoElement, ParentElement as _, Render, SharedString, Styled as _, Window, div, px,
+};
 use gpui_component::{ActiveTheme as _, Icon, Sizable as _, h_flex};
 
 /// 경로·검색 칸 높이와 모서리 — 도구줄 높이는 이 칸·단추 높이 그대로다(둘레 여백은 감싸는 쪽이 준다 — [`super::GUTTER`]).
@@ -18,10 +23,35 @@ const SEARCH_W: f32 = 220.0;
 /// 이동 단추 묶음과 경로 사이 빈칸.
 const GROUP_GAP: f32 = 6.0;
 
-pub fn toolbar(workspace: Option<&Workspace>, cx: &App) -> impl IntoElement {
+pub struct Toolbar {
+    /// 보여 줄 작업공간의 두 판 — [`crate::app::CommanderWindow`] 이 알려 준다(작업대와 같은 것).
+    panes: Option<Entity<Panes>>,
+}
+
+impl Toolbar {
+    pub fn new(panes: Option<Entity<Panes>>) -> Self {
+        Self { panes }
+    }
+
+    /// 보여 줄 작업공간이 바뀌었다.
+    pub fn show(&mut self, panes: Option<Entity<Panes>>, cx: &mut Context<Self>) {
+        if panes != self.panes {
+            self.panes = panes;
+            cx.notify();
+        }
+    }
+}
+
+impl Render for Toolbar {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let location = self.panes.as_ref().map(|panes| panes.read(cx).focused_pane().location.clone());
+        toolbar(location.unwrap_or_default(), cx)
+    }
+}
+
+fn toolbar(location: SharedString, cx: &App) -> impl IntoElement {
     let theme = cx.theme();
     let hover = theme.list_hover;
-    let location = workspace.map(|w| w.location.clone()).unwrap_or_default();
     let crumbs = location.split(['\\', '/']).filter(|s| !s.is_empty()).map(SharedString::from).collect::<Vec<_>>();
     let last = crumbs.len().saturating_sub(1);
 

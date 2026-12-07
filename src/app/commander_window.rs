@@ -7,7 +7,7 @@ use crate::tabs::{TabList, TabStrip, drag, hosts};
 use crate::ui::GUTTER;
 use crate::ui::sidebar::sidebar;
 use crate::ui::title_bar::{TitleDragArmed, title_bar};
-use crate::ui::toolbar::toolbar;
+use crate::ui::toolbar::Toolbar;
 use crate::ui::workbench::Workbench;
 use crate::workspace::{WorkspaceId, WorkspaceStore};
 use gpui::prelude::FluentBuilder as _;
@@ -38,10 +38,12 @@ pub struct CommanderWindow {
     id: WindowId,
     tabs: Entity<TabList>,
     strip: Entity<TabStrip>,
-    /// 가운데 파일 작업 칸 — 판·명령 모음·상태줄·오른쪽 패널. 보여 줄 작업공간은 [`Self::sync_shown`] 이 알려 준다.
+    /// 도구줄(이동·초점 판 경로·검색)과 가운데 파일 작업 칸(판·명령 모음·상태줄·오른쪽 패널) — 보여 줄 작업공간의 판을
+    /// 그린다. 어느 작업공간인지는 [`Self::sync_shown`] 이 알려 주고, 판이 바뀌면 둘만 다시 그려진다(창 루트는 판을 읽지 않는다).
+    toolbar: Entity<Toolbar>,
     workbench: Entity<Workbench>,
     /// 본문이 보여 줄 작업공간 — 탭 끌기 미리보기까지 반영한 값([`drag::shown_active`]).
-    /// 끌기 상태는 마우스가 움직일 때마다 알리므로, 이 값이 **바뀔 때만** 창을 다시 그린다.
+    /// 끌기 상태는 마우스가 움직일 때마다 알리므로, 이 값이 **바뀔 때만** 도구줄·작업대에 알린다.
     shown: Option<WorkspaceId>,
     /// 타이틀바가 보는 창 상태 — 바뀔 때만 다시 그린다.
     chrome: ChromeState,
@@ -103,11 +105,14 @@ impl CommanderWindow {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         let shown = tabs.read(cx).active();
-        let workbench = cx.new(|_| Workbench::new(shown));
+        let panes = shown.and_then(|id| WorkspaceStore::panes(id, cx));
+        let toolbar = cx.new(|_| Toolbar::new(panes.clone()));
+        let workbench = cx.new(|_| Workbench::new(panes));
         let this = Self {
             id: window.window_handle().window_id(),
             tabs,
             strip,
+            toolbar,
             workbench,
             shown,
             chrome: ChromeState::of(window),
@@ -135,8 +140,10 @@ impl CommanderWindow {
         let shown = drag::shown_active(list.tabs(), list.active(), preview);
         if shown != self.shown {
             self.shown = shown;
-            self.workbench.update(cx, |workbench, cx| workbench.show(shown, cx));
-            cx.notify();
+            // 창 루트는 작업공간을 그리지 않는다 — 그리는 두 뷰에만 알린다.
+            let panes = shown.and_then(|id| WorkspaceStore::panes(id, cx));
+            self.toolbar.update(cx, |toolbar, cx| toolbar.show(panes.clone(), cx));
+            self.workbench.update(cx, |workbench, cx| workbench.show(panes, cx));
         }
     }
 
@@ -148,7 +155,6 @@ impl CommanderWindow {
 
 impl Render for CommanderWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let workspace = self.shown.and_then(|id| WorkspaceStore::get(id, cx).cloned());
         let on_toggle = cx.listener(|this, _: &ClickEvent, _, cx| this.toggle_sidebar(cx));
         let theme = cx.theme();
 
@@ -189,7 +195,7 @@ impl Render for CommanderWindow {
                     .min_h_0()
                     .p(px(GUTTER))
                     .gap(px(GUTTER))
-                    .child(toolbar(workspace.as_ref(), cx))
+                    .child(self.toolbar.clone())
                     .child(
                         h_flex()
                             .flex_1()

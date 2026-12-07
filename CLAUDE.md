@@ -94,7 +94,7 @@
 | 레이어 | 형태 | 예 |
 |---|---|---|
 | UI | `struct` + `Render` | `TabStrip`, `CommanderWindow` |
-| 상태 | `Global`, 엔티티 | `WorkspaceStore`, `TabDrag`, `Entity<TabList>` |
+| 상태 | `Global`, 엔티티 | `WorkspaceStore`, `TabDrag`, `Entity<TabList>`, `Entity<Panes>` |
 | 로직 | 순수 모듈 (gpui 렌더 의존 없음) | `tabs::layout`, `tabs::tab_list`, `tabs::tween`, `tabs::shape` |
 
 순수 로직은 단위 테스트를 붙인다.
@@ -285,7 +285,8 @@ src/
 │                    테마 토글(theme_switch.rs), 구분선(divider.rs — 규칙 22),
 │                    workbench/(작업대 — 명령 모음·두 판·오른쪽 패널(선반·미리보기)·상태줄을 한 우물에, mod.rs 의 표)
 ├── dev_automation/  개발용 자동화 채널 (디버그 빌드 전용 — 격리 실행 가상 입력·가상 커서·캡처)
-├── workspace.rs     작업공간 모델·저장소 (Global)
+├── workspace/       작업공간 모델·저장소 (Global) — 판 상태(두 판의 위치·고른 항목, 초점 판)는 작업공간마다 `Entity<Panes>`
+│                    (자주 바뀌어 전역과 뗐다 — 읽는 도구줄·작업대만 다시 그린다)
 ├── platform/        OS 별 façade — mod.rs(공통 함수) + windows.rs·macos.rs·other.rs (화면 공간 변환, 창 옮기기·클로킹, 화면에 보이는지,
 │                    가장자리 자석) + magnet.rs(자석 계산)
 ├── data_dir.rs      앱 데이터 폴더 (창 배치 — 자동화 인스턴스는 격리 폴더)
