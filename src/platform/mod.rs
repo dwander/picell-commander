@@ -24,6 +24,7 @@ pub fn to_screen(window: &Window, position: Point<Pixels>) -> Point<Pixels> {
 }
 
 /// 화면 공간 → 창 내용 좌표 ([`to_screen`] 의 역).
+#[cfg_attr(not(debug_assertions), expect(dead_code, reason = "자동화 채널(디버그 빌드 전용)만 쓴다"))]
 pub fn from_screen(window: &Window, point: Point<Pixels>) -> Point<Pixels> {
     (point - imp::content_origin(window)) / screen_scale(window)
 }
