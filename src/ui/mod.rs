@@ -14,6 +14,7 @@ pub mod resize;
 pub mod sash;
 pub mod sidebar;
 pub mod theme_switch;
+pub mod thin_scrollbar;
 pub mod title_bar;
 pub mod toolbar;
 pub mod window_controls;

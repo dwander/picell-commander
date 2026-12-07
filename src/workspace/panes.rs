@@ -14,7 +14,8 @@ pub enum Side {
 }
 
 impl Side {
-    fn index(self) -> usize {
+    /// 판마다 하나씩 드는 배열의 자리.
+    pub fn index(self) -> usize {
         match self {
             Self::Left => 0,
             Self::Right => 1,

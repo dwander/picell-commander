@@ -20,6 +20,7 @@ use super::label_button::label_button;
 use super::layout_memory;
 use super::resize::{self, Resize};
 use super::sash::{SASH_W, SashLook, drag_listeners, sash};
+use super::thin_scrollbar::{SCROLLBAR_LANE, thin_scrollbar};
 use super::theme_switch::theme_switch;
 use crate::assets::AppIcon;
 use crate::places::{self, Place, Places, Volume};
@@ -31,7 +32,6 @@ use gpui::{
     ParentElement as _, Pixels, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _,
     Subscription, Window, canvas, div, px,
 };
-use gpui_component::scroll::{Scrollbar, ScrollbarMode, ScrollbarThumbStyle};
 use gpui_component::tooltip::Tooltip;
 use gpui_component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use row::{name_label, place_icon, row, volume_body, volume_icon};
@@ -45,13 +45,6 @@ const SIDEBAR_MIN_W: f32 = 160.0;
 const SIDEBAR_MAX_W: f32 = 420.0;
 /// 묶음 제목의 접기 화살표 — 펼친 묶음은 제목에 마우스를 올렸을 때만 보인다.
 const CHEVRON_HIDDEN_OPACITY: f32 = 0.0;
-/// 스크롤 막대 자리 폭 — 목록이 넘칠 때만 목록 오른쪽에 비운다.
-const SCROLLBAR_LANE: f32 = 10.0;
-/// 막대 손잡이 — 쉴 때와 마우스를 올렸을 때(끌 때)의 폭, 자리 안 여백. 둘 다 자리 가운데에 선다.
-const THUMB_W: f32 = 4.0;
-const THUMB_INSET: f32 = 3.0;
-const THUMB_HOVER_W: f32 = 6.0;
-const THUMB_HOVER_INSET: f32 = 2.0;
 
 /// 사이드바 묶음.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -319,29 +312,13 @@ impl Sidebar {
         .absolute()
         .size_0();
 
-        let scrollbar = Scrollbar::vertical(&self.scroll)
-            .id("sidebar-scrollbar")
-            .mode(ScrollbarMode::Always)
-            .viewport_from_layout()
-            .styles(|styles| {
-                // 마우스를 올렸을 때와 끌 때는 같은 굵은 손잡이.
-                let wide = |thumb: ScrollbarThumbStyle| {
-                    thumb.width(px(THUMB_HOVER_W)).inset(px(THUMB_HOVER_INSET)).radius(px(THUMB_HOVER_W / 2.0))
-                };
-                styles
-                    .track(|track| track.width(px(SCROLLBAR_LANE)))
-                    .thumb(|thumb| thumb.width(px(THUMB_W)).inset(px(THUMB_INSET)).radius(px(THUMB_W / 2.0)))
-                    .thumb_hover(wide)
-                    .thumb_active(wide)
-            });
-
         div()
             .relative()
             .flex_1()
             .min_h_0()
             .child(list)
             .child(measure)
-            .child(div().absolute().inset_0().child(scrollbar))
+            .child(thin_scrollbar("sidebar-scrollbar", &self.scroll))
     }
 }
 

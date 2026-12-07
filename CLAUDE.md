@@ -303,7 +303,7 @@ src/
 ├── tabs/            작업공간 탭 — 탭줄·끌기·고스트 (mod.rs 의 표)
 ├── ui/              타이틀바·창 조절 단추·도구줄, sidebar/(사이드바 — 자리 행·꺼내기 단추), 크롬 치수(chrome.rs), 틀 경계 선(frame_edge.rs),
 │                    테마 토글(theme_switch.rs), 구분선(divider.rs — 규칙 22), 칸 크기 조절 손잡이(sash.rs)·계산(resize.rs)·
-│                    너비·패널 열림 기억(layout_memory.rs — 사이드바·패널은 폭, 두 판은 나눔 몫만),
+│                    너비·패널 열림 기억(layout_memory.rs — 사이드바·패널·열은 폭, 두 판은 나눔 몫만), 얇은 스크롤 막대(thin_scrollbar.rs),
 │                    workbench/(작업대 — 명령 모음·두 판·오른쪽 패널(선반·미리보기)·상태줄을 한 우물에, mod.rs 의 표)
 ├── dev_automation/  개발용 자동화 채널 (디버그 빌드 전용 — 격리 실행 가상 입력·가상 커서·캡처)
 ├── workspace/       작업공간 모델·저장소 (Global) — 판 상태(두 판의 위치·고른 항목, 초점 판)는 작업공간마다 `Entity<Panes>`

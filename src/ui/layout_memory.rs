@@ -1,5 +1,6 @@
-//! 칸 너비 기억 — 사이드바 폭, 두 판의 나눔, 선반·미리보기 패널 폭과 열림을 각각 남긴다. 새로 여는 창(새 창·떼어 낸 탭)과 다음
-//! 실행의 첫 창이 마지막으로 맞춘 너비·열어 둔 패널로 열린다. 사이드바·패널은 폭(px)을, 창의 나머지를 나눠 갖는 두 판은 몫만 든다.
+//! 칸 너비 기억 — 사이드바 폭, 두 판의 나눔, 선반·미리보기 패널 폭과 열림, 판 목록의 열 폭을 각각 남긴다. 새로 여는 창(새 창·떼어 낸 탭)과 다음
+//! 실행의 첫 창이 마지막으로 맞춘 너비·열어 둔 패널로 열린다. 사이드바·패널·열(이름 열 빼고)은 폭(px)을, 창의 나머지를 나눠 갖는
+//! 두 판은 몫만 든다 — 판 안에서 남는 폭은 이름 열이 갖는다.
 //!
 //! 너비·열림은 창마다 따로 든다(사이드바·작업대 뷰) — 한 창에서 바꿔도 다른 창은 그대로다. 끌기를 마치거나 패널을 여닫을 때 그 값을 여기 적고 바로
 //! 파일에 쓴다(끌기를 마치는 일은 드물어 미뤄 모을 것이 없다 — 창 배치는 끄는 동안 계속 바뀌어 [`crate::app::window_memory`] 가
@@ -22,6 +23,25 @@ pub struct Layout {
     pub preview: f32,
     pub shelf_open: bool,
     pub preview_open: bool,
+    /// 판 목록 열 폭 — 판마다.
+    pub left_columns: ColumnWidths,
+    pub right_columns: ColumnWidths,
+}
+
+/// 판 목록에서 폭을 든 열(px). 이름 열은 남는 폭을 갖는다.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ColumnWidths {
+    pub modified: f32,
+    pub kind: f32,
+    pub size: f32,
+}
+
+impl Default for ColumnWidths {
+    fn default() -> Self {
+        // 판이 반쪽(기본 창에서 ~470)일 때 이름 열이 130 남짓 남게 — 날짜(`2026-11-28 14:02`)는 다 보인다.
+        Self { modified: 120.0, kind: 100.0, size: 64.0 }
+    }
 }
 
 impl Default for Layout {
@@ -33,6 +53,8 @@ impl Default for Layout {
             preview: 280.0,
             shelf_open: false,
             preview_open: false,
+            left_columns: ColumnWidths::default(),
+            right_columns: ColumnWidths::default(),
         }
     }
 }
