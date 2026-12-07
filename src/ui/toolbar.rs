@@ -1,4 +1,5 @@
-//! 도구줄 — 고른 탭 바로 아래, 탭과 같은 면. 이동 단추·경로·검색·보기 방식 (프로토타입: 동작 없음).
+//! 도구줄 — 고른 탭 바로 아래, 탭과 같은 면. 이동 단추·경로·검색 (프로토타입: 동작 없음). 보기 방식은 작업대의 명령 모음에
+//! 있다([`super::workbench`]) — 이 줄은 "어디를 보나" 만 맡는다.
 //!
 //! 주소줄·검색칸은 테두리 없이 본문에서 한 단계 파인 면(`AppColors::field` — [`crate::theme`])으로만 읽힌다.
 
@@ -14,7 +15,7 @@ const FIELD_H: f32 = 30.0;
 const FIELD_RADIUS: f32 = 8.0;
 /// 검색 칸 폭.
 const SEARCH_W: f32 = 220.0;
-/// 성격이 다른 단추 묶음(이동 · 경로 · 보기 방식) 사이 빈칸.
+/// 이동 단추 묶음과 경로 사이 빈칸.
 const GROUP_GAP: f32 = 6.0;
 
 pub fn toolbar(workspace: Option<&Workspace>, cx: &App) -> impl IntoElement {
@@ -57,10 +58,6 @@ pub fn toolbar(workspace: Option<&Workspace>, cx: &App) -> impl IntoElement {
         .child(div().w(px(GROUP_GAP)))
         .child(path)
         .child(search)
-        .child(div().w(px(GROUP_GAP)))
-        .child(icon_button("view-list", AppIcon::List, hover))
-        .child(icon_button("view-grid", AppIcon::LayoutGrid, hover))
-        .child(icon_button("view-dual", AppIcon::Columns, hover))
 }
 
 /// 입력칸 바탕 — 주소줄·검색칸이 같이 쓴다. 폭·간격·내용은 호출부가 정한다.

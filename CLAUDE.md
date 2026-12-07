@@ -85,7 +85,7 @@
 
 ### 규칙 4·5: 중복 금지 — 2회째에 즉시 추출
 같은 UI 조각·이벤트 처리·상태 시퀀스가 두 번째 나오면 그 자리에서 공통 함수로 뺀다. 차이는 매개변수로 흡수한다.
-(선례: `ui::icon_button`, `tabs::tab_chip::TabChip` — 탭줄과 고스트가 같은 탭 그림을 쓴다, `drag::shown_active` — 탭줄과 본문이 같은 판정을 쓴다)
+(선례: `ui::icon_button`, `ui::label_button` — 사이드바 설정과 명령 모음 새로 만들기, `tabs::tab_chip::TabChip` — 탭줄과 고스트가 같은 탭 그림을 쓴다, `drag::shown_active` — 탭줄과 본문이 같은 판정을 쓴다)
 
 ### 규칙 6: 파일 비대화
 ~500줄이면 분리 검토, ~800줄이면 분리. 한 파일에 public 뷰/타입 하나, 파일명 = 타입명 snake_case. 억지 분리는 하지 않는다.
@@ -104,8 +104,9 @@
 ### 규칙 9: 새 코드 전에 기존 코드 검색
 
 ### 규칙 10: 테마/스타일 중앙화 — 반복 스타일은 렌더 헬퍼로
-본문 여백은 [`ui::GUTTER`](src/ui/mod.rs) 하나 — 감싸는 쪽(`CommanderWindow` 의 본문 칸, 본문의 판 사이)이 둘레와 사이에
-한 번만 주고, 조각(도구줄·사이드바·본문)은 바깥 여백을 갖지 않는다. 조각마다 여백을 두면 맞닿는 자리에서 두 배가 된다.
+본문 여백은 [`ui::GUTTER`](src/ui/mod.rs) 하나 — 감싸는 쪽(`CommanderWindow` 의 본문 칸)이 둘레와 사이에 한 번만 주고,
+조각(도구줄·사이드바·작업대)은 바깥 여백을 갖지 않는다. 조각마다 여백을 두면 맞닿는 자리에서 두 배가 된다. 작업대 안의 칸
+(명령 모음·판·패널·상태줄)은 여백 없이 우물 안 구분선 한 줄로만 나뉜다(규칙 22).
 
 ### 규칙 11: 설정/불변 구조체는 `..Default::default()` 갱신 문법
 
@@ -135,8 +136,9 @@ Kit 기본 아이콘(`IconName::WindowClose` 등)은 그대로 쓴다.
 ### 규칙 22: 구분선은 탭 하이라이트와 연동되는 겹선 — `Divider`
 본문 면을 나누는 선(도구줄 아래, 사이드바 오른쪽 같은 자리)을 더할 땐 [`ui::divider::Divider`](src/ui/divider.rs) 로 긋는다 —
 경계선 아래·오른쪽에 탭 윤곽과 같은 하이라이트가 붙는 겹선이고, 하이라이트는 탭의 것과 연동된다(`FRAME_EDGE.highlight` 를 끄면
-같이 꺼진다). `.border_b_1()` 같은 한쪽 테두리로 긋지 않는다(소스 규칙). 우물(파일 목록 판) 안의 선은 예외 — 하이라이트가 본문 면
-기준 색이라 우물에 맞지 않는다. 지금은 긋는 자리가 없어 `Divider` 에 `expect(dead_code)` 가 걸려 있다 — 처음 쓰는 커밋에서 뗀다.
+같이 꺼진다). `.border_b_1()` 같은 한쪽 테두리로 긋지 않는다(소스 규칙). 우물(작업대 — [`ui::workbench`](src/ui/workbench/mod.rs))
+안의 선은 `Divider::…().in_well()` — 하이라이트 없는 한 줄(`well_line`). 하이라이트는 본문 면 기준 색이라 우물에 맞지 않고,
+본문 경계선 색(`border`)은 우물 위에서 거의 안 보인다.
 
 ---
 
@@ -279,8 +281,9 @@ src/
 ├── app/             창 열기·닫기(open_window = 창을 여는 유일한 길, placement = 모니터 맞추기·첫 창 크기·계단), 창 루트 뷰 CommanderWindow,
 │                    commands(단축키·메뉴), window_memory(창 배치 기억), esc_hold(Esc 길게 누르기)
 ├── tabs/            작업공간 탭 — 탭줄·끌기·고스트 (mod.rs 의 표)
-├── ui/              타이틀바·창 조절 단추·도구줄·사이드바·본문, 크롬 치수(chrome.rs), 틀 경계 선(frame_edge.rs),
-│                    테마 토글(theme_switch.rs), 구분선(divider.rs — 규칙 22)
+├── ui/              타이틀바·창 조절 단추·도구줄·사이드바, 크롬 치수(chrome.rs), 틀 경계 선(frame_edge.rs),
+│                    테마 토글(theme_switch.rs), 구분선(divider.rs — 규칙 22),
+│                    workbench/(작업대 — 명령 모음·두 판·오른쪽 패널(선반·미리보기)·상태줄을 한 우물에, mod.rs 의 표)
 ├── dev_automation/  개발용 자동화 채널 (디버그 빌드 전용 — 격리 실행 가상 입력·가상 커서·캡처)
 ├── workspace.rs     작업공간 모델·저장소 (Global)
 ├── platform/        OS 별 façade — mod.rs(공통 함수) + windows.rs·macos.rs·other.rs (화면 공간 변환, 창 옮기기·클로킹, 화면에 보이는지,

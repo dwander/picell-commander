@@ -8,8 +8,9 @@
 //! - **본문**(`surface` → `background`·`tab_active`·`sidebar`) — 고른 탭·도구줄·사이드바·판 사이 여백이 한 면으로 이어지는
 //!   크롬. 가장 넓고 틀에 맞닿아 있어 톤을 눌러 둔다. 가장자리 하이라이트(`surface_highlight`)가 설 자리로 한 단계 밝은
 //!   톤을 남긴다 — 밝은 테마도 본문을 흰색보다 살짝 낮춘다.
-//! - **우물**(`well` → `list`·`table`) — 파일 목록 판. 본문에 파인 자리라 내용이 가장 또렷하다: 어두운 테마는 가장 어둡게,
-//!   밝은 테마는 흰색. 판 머리는 `well_header`(→ `list_head`·`table_head`).
+//! - **우물**(`well` → `list`·`table`) — 작업대(파일 목록 판들 — [`crate::ui::workbench`]). 본문에 파인 자리라 내용이 가장
+//!   또렷하다: 어두운 테마는 가장 어둡게, 밝은 테마는 흰색. 우물 머리는 `well_header`(→ `list_head`·`table_head`), 우물 안을
+//!   나누는 선은 `well_line` — 본문 경계선(`border`)은 우물 위에서 거의 안 보인다.
 //! - **입력칸**(`field`) — 주소줄·검색칸. 본문에서 한 단계 파인 면이라 테두리 없이 읽힌다 — 두 테마 모두 본문보다 어둡다.
 //!
 //! 상태(호버·고름)는 글자색 계열의 반투명 덧칠이라(`hover`·`selected`) 어느 면 위에서나 같은 세기로 읽힌다 — 면마다 따로
@@ -38,8 +39,10 @@ struct Palette {
     surface_highlight: &'static str,
     /// 우물 — 파일 목록 판.
     well: &'static str,
-    /// 우물 머리 — 판 위의 경로 줄.
+    /// 우물 머리 — Kit 목록·표의 머리 줄.
     well_header: &'static str,
+    /// 우물 안의 선 — 판 사이·명령 모음 아래·경로 머리와 열 머리 밑([`crate::ui::divider::Divider::in_well`]).
+    well_line: &'static str,
     /// 입력칸 — 주소줄·검색칸 바탕.
     field: &'static str,
     /// 면 사이 경계 — 판 테두리, 구분선([`crate::ui::divider::Divider`]).
@@ -67,6 +70,7 @@ const DARK: Palette = Palette {
     surface_highlight: "#3D3D44",
     well: "#141416",
     well_header: "#19191C",
+    well_line: "#28282E",
     field: "#1D1D21",
     border: "#1C1C20",
     control_border: "#44444C",
@@ -89,6 +93,7 @@ const LIGHT: Palette = Palette {
     surface_highlight: "#FFFFFF",
     well: "#FFFFFF",
     well_header: "#F7F8FA",
+    well_line: "#E3E6EA",
     field: "#E4E7EB",
     border: "#DCE0E5",
     control_border: "#CACFD5",
@@ -117,12 +122,13 @@ fn color(hex: &str) -> Hsla {
 pub struct AppColors {
     pub surface_highlight: Hsla,
     pub field: Hsla,
+    pub well_line: Hsla,
 }
 
 /// 지금 외관의 앱 고유 색.
 pub fn app_colors(cx: &App) -> AppColors {
     let p = palette(cx);
-    AppColors { surface_highlight: color(p.surface_highlight), field: color(p.field) }
+    AppColors { surface_highlight: color(p.surface_highlight), field: color(p.field), well_line: color(p.well_line) }
 }
 
 /// 팔레트를 Kit 토큰으로 매핑한다. 지정하지 않은 토큰은 Kit 이 기준 색에서 파생한다.
@@ -224,7 +230,7 @@ mod tests {
     #[test]
     fn palette_only_colors_parse() {
         for palette in [&DARK, &LIGHT] {
-            for hex in [palette.surface_highlight, palette.field] {
+            for hex in [palette.surface_highlight, palette.field, palette.well_line] {
                 assert!(Rgba::try_from(hex).is_ok(), "{hex}");
             }
         }

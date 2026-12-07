@@ -5,21 +5,21 @@ use gpui::{
 };
 use gpui_component::{Icon, IconNamed, Sizable as _};
 
-/// 단추 한 변.
-const BOX: f32 = 30.0;
-/// 모서리 반지름.
-const RADIUS: f32 = 6.0;
+/// 단추 한 변 — 글자 단추([`super::label_button`])의 높이도 이 값이다.
+pub const BUTTON_SIZE: f32 = 30.0;
+/// 모서리 반지름 — 글자 단추도 같다.
+pub const BUTTON_RADIUS: f32 = 6.0;
 
 /// `hover` 는 마우스가 올라갔을 때 바탕 — 놓이는 면(틀·본문)에 따라 호출부가 고른다.
 pub fn icon_button(id: impl Into<ElementId>, icon: impl IconNamed, hover: Hsla) -> Stateful<Div> {
     div()
         .id(id)
         .flex_shrink_0()
-        .size(px(BOX))
+        .size(px(BUTTON_SIZE))
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(RADIUS))
+        .rounded(px(BUTTON_RADIUS))
         .hover(move |style| style.bg(hover))
         .child(Icon::new(icon).small())
 }

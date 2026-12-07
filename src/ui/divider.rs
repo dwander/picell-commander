@@ -7,6 +7,9 @@
 //! 빛은 위·왼쪽에서 온다고 본다 — 하이라이트는 경계선의 아래·오른쪽, 곧 아래·오른쪽 면의 위·왼쪽 가장자리에 선다. 틀
 //! 경계에서 하이라이트가 고른 탭(틀 아래 면) 쪽에 서는 것과 같은 규칙이다.
 //!
+//! 우물(작업대 — [`super::workbench`]) 안의 선은 [`Divider::in_well`] — 하이라이트 없는 한 줄([`crate::theme::AppColors::well_line`]).
+//! 하이라이트는 본문 면 기준 색이라 우물에 맞지 않는다.
+//!
 //! Kit `Divider` 는 한 줄뿐이라 따로 둔다. 선 굵기는 크롬의 다른 선과 같다([`super::chrome::hairline_width`]).
 
 use super::chrome::hairline_width;
@@ -19,17 +22,33 @@ use gpui_component::ActiveTheme as _;
 #[derive(IntoElement)]
 pub struct Divider {
     axis: Axis,
+    surface: Surface,
+}
+
+/// 선이 놓이는 면 — 면마다 선의 겹과 색이 다르다.
+#[derive(Clone, Copy)]
+enum Surface {
+    /// 본문 — 경계선과 (틀 경계와 연동되는) 하이라이트.
+    Body,
+    /// 우물 — 하이라이트 없는 한 줄.
+    Well,
 }
 
 impl Divider {
     /// 가로로 뻗는 선 — 위아래 면을 나눈다.
     pub fn horizontal() -> Self {
-        Self { axis: Axis::Horizontal }
+        Self { axis: Axis::Horizontal, surface: Surface::Body }
     }
 
     /// 세로로 뻗는 선 — 좌우 면을 나눈다.
     pub fn vertical() -> Self {
-        Self { axis: Axis::Vertical }
+        Self { axis: Axis::Vertical, surface: Surface::Body }
+    }
+
+    /// 우물 안에 긋는다 — 하이라이트 없는 한 줄.
+    pub fn in_well(mut self) -> Self {
+        self.surface = Surface::Well;
+        self
     }
 }
 
@@ -37,10 +56,11 @@ impl RenderOnce for Divider {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let width = px(hairline_width(window.scale_factor()));
         // 위·왼쪽부터: 경계선 → 하이라이트.
-        let mut colors = vec![cx.theme().border];
-        if FRAME_EDGE.highlight {
-            colors.push(theme::app_colors(cx).surface_highlight);
-        }
+        let colors = match self.surface {
+            Surface::Body if FRAME_EDGE.highlight => vec![cx.theme().border, theme::app_colors(cx).surface_highlight],
+            Surface::Body => vec![cx.theme().border],
+            Surface::Well => vec![theme::app_colors(cx).well_line],
+        };
         let axis = self.axis;
         let lines = colors.into_iter().map(move |color| {
             let line = div().flex_shrink_0().bg(color);

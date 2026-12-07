@@ -86,15 +86,15 @@ const RULES: &[Rule] = &[
         fix: "규칙 17 — 선택·강조를 `.bg(theme.primary)` 로 칠하지 않는다. 점·선 같은 작은 지시자만 예외(허용 목록에 이유와 함께)",
         pattern: r"\.bg\([^)]*\bprimary\)|\bprimary\.opacity\(",
         applies: |_| true,
-        allowed: &[],
+        // 초점 판 지시선 — 경로 머리 위 끝의 굵은 선(규칙 17 의 선 지시자 예외).
+        allowed: &[("ui/workbench/file_pane.rs", 1)],
     },
     Rule {
         name: "한쪽 테두리로 구분선",
         fix: "규칙 22 — 면을 나누는 선은 `ui::divider::Divider`(탭 하이라이트와 연동되는 겹선)로 긋는다",
         pattern: r"\.border_[tblrxy]_",
         applies: |_| true,
-        // 우물(파일 목록 판) 안 열 머리 밑선 — 하이라이트가 본문 면 기준 색이라 우물에 맞지 않는다(규칙 22 예외).
-        allowed: &[("ui/content.rs", 1)],
+        allowed: &[],
     },
     Rule {
         name: "런타임 cfg!(target_os)",

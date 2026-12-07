@@ -3,6 +3,7 @@
 //! 아래 끝에 바닥글 — 설정 단추(목업: 동작 없음)와 테마 토글([`super::theme_switch`]).
 
 use super::GUTTER;
+use super::label_button::label_button;
 use super::theme_switch::theme_switch;
 use crate::assets::AppIcon;
 use gpui::{
@@ -16,8 +17,6 @@ pub const SIDEBAR_W: f32 = 204.0;
 /// 항목 높이·모서리.
 const ITEM_H: f32 = 28.0;
 const ITEM_RADIUS: f32 = 6.0;
-/// 바닥글 단추 높이 — 테마 토글 높이와 맞춘다.
-const FOOTER_BUTTON_H: f32 = 30.0;
 
 const FAVORITES: &[(AppIcon, &str)] = &[
     (AppIcon::House, "홈"),
@@ -56,23 +55,11 @@ pub fn sidebar(cx: &App) -> impl IntoElement {
 
 /// 바닥글 — 설정 단추와 테마 토글. 위 목록과 선으로 나누지 않는다(나눌 땐 `Divider` — 규칙 22).
 fn footer(cx: &App) -> impl IntoElement {
-    let theme = cx.theme();
-    let settings = h_flex()
-        .id("settings")
+    // 단추 높이는 테마 토글 높이와 같다(둘 다 30).
+    let settings = label_button("settings", AppIcon::Settings, "설정", cx)
         .flex_1()
         .min_w_0()
-        .h(px(FOOTER_BUTTON_H))
-        .px_2()
-        .gap_2()
-        .items_center()
-        .rounded(px(ITEM_RADIUS))
-        .border_1()
-        .border_color(theme.input)
-        .text_sm()
-        .text_color(theme.sidebar_foreground)
-        .hover(|style| style.bg(theme.sidebar_accent))
-        .child(Icon::new(AppIcon::Settings).small().text_color(theme.muted_foreground))
-        .child("설정");
+        .text_color(cx.theme().sidebar_foreground);
 
     h_flex()
         .flex_shrink_0()
