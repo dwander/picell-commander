@@ -3,9 +3,12 @@
 //!
 //! 막대는 스크롤 자리를 덮는 겹 위에 서므로 내용이 그 자리를 비워 둬야 덮이지 않는다 — 판은 늘 비우고, 사이드바는 넘칠 때만
 //! 비운다.
+//!
+//! 자리(트랙)는 칠하지 않는다 — 손잡이만 보인다. Kit 테마는 트랙에 본문 면 색을 깔아, 우물(판 목록) 위에서는 사이드바 색 띠로
+//! 드러났다.
 
-use gpui::{IntoElement, ParentElement as _, ScrollHandle, Styled as _, div, px};
-use gpui_component::scroll::{Scrollbar, ScrollbarMode, ScrollbarThumbStyle};
+use gpui::{IntoElement, ParentElement as _, ScrollHandle, Styled as _, div, px, transparent_black};
+use gpui_component::scroll::{Scrollbar, ScrollbarMode, ScrollbarThumbStyle, ScrollbarTrackStyle};
 
 /// 막대 자리 폭.
 pub const SCROLLBAR_LANE: f32 = 10.0;
@@ -22,8 +25,14 @@ pub fn thin_scrollbar(id: &'static str, handle: &ScrollHandle) -> impl IntoEleme
         let wide = |thumb: ScrollbarThumbStyle| {
             thumb.width(px(THUMB_HOVER_W)).inset(px(THUMB_HOVER_INSET)).radius(px(THUMB_HOVER_W / 2.0))
         };
+        // 트랙은 쉴 때·마우스를 올렸을 때·끌 때 모두 바탕·테두리 없이.
+        let bare = |track: ScrollbarTrackStyle| {
+            track.width(px(SCROLLBAR_LANE)).bg(transparent_black()).border_color(transparent_black())
+        };
         styles
-            .track(|track| track.width(px(SCROLLBAR_LANE)))
+            .track(bare)
+            .track_hover(bare)
+            .track_active(bare)
             .thumb(|thumb| thumb.width(px(THUMB_W)).inset(px(THUMB_INSET)).radius(px(THUMB_W / 2.0)))
             .thumb_hover(wide)
             .thumb_active(wide)
