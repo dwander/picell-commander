@@ -2,7 +2,7 @@
 
 토탈 커맨더 · 윈도우 탐색기 · 맥 파인더를 엮은 파일 관리자. Rust + GPUI(`../gpui-fast` 포크) + GPUI Kit(`../gpui-component` 포크).
 지금은 **UI 프로토타입** 단계다 — 커스텀 타이틀바, 크롬식 작업공간 탭, 창을 넘나드는 탭 끌기를 실제로 구현해 검증한다.
-사이드바·파일 목록은 목업이다.
+파일 목록은 목업이다. 사이드바는 실제 자리(즐겨찾기 폴더·드라이브·클라우드)를 보여 주고 누르면 초점 판이 그리로 간다(위치만 바뀐다).
 
 코딩 규칙은 `../picell-gpui/CLAUDE.md` 에서 언어 무관 원칙과 GPUI 함정을 가져와 이 앱에 맞게 줄였다. 막히면 그 문서와
 `../picell-gpui/docs/memory/` 를 먼저 본다 — GPUI 를 깊게 다뤄 온 기록이 거기 있다.
@@ -78,7 +78,8 @@
 테마 토큰에서 파생(`.opacity(상수)`)은 된다.
 
 ### 규칙 2: 글자 크기 하드코딩 금지
-`.text_xs()`·`.text_sm()`·`.text_base()`·`.text_lg()`. `.text_size(px(13.))` 금지.
+`.text_xs()`·`.text_sm()`·`.text_base()`·`.text_lg()`, 그보다 작은 곁 정보는 `.text_2xs()`([`theme::TextSizeExt`](src/theme.rs)).
+`.text_size(px(13.))` 금지 — 새 단계가 필요하면 theme.rs 에만 더한다.
 
 ### 규칙 3: 매직 넘버 금지
 2회 이상 쓰거나 의미가 불명확한 숫자는 `const`. 자명한 레이아웃 값·Tailwind식 호출(`p_2()`)은 예외.
@@ -94,8 +95,8 @@
 | 레이어 | 형태 | 예 |
 |---|---|---|
 | UI | `struct` + `Render` | `TabStrip`, `CommanderWindow` |
-| 상태 | `Global`, 엔티티 | `WorkspaceStore`, `TabDrag`, `Entity<TabList>`, `Entity<Panes>` |
-| 로직 | 순수 모듈 (gpui 렌더 의존 없음) | `tabs::layout`, `tabs::tab_list`, `tabs::tween`, `tabs::shape` |
+| 상태 | `Global`, 엔티티 | `WorkspaceStore`, `TabDrag`, `Places`, `Entity<TabList>`, `Entity<Panes>` |
+| 로직 | 순수 모듈 (gpui 렌더 의존 없음) | `tabs::layout`, `tabs::tab_list`, `tabs::tween`, `tabs::shape`, `places::volume` |
 
 순수 로직은 단위 테스트를 붙인다.
 
@@ -122,7 +123,7 @@
 
 ### 규칙 14: 아이콘은 앱 자체 에셋으로
 `../lucide-icons/<name>.svg` → `assets/icons/` 복사 → [`AppIcon`](src/assets.rs) 에 변형 추가. Kit 포크에 앱 아이콘을 넣지 않는다.
-Kit 기본 아이콘(`IconName::WindowClose` 등)은 그대로 쓴다.
+Kit 기본 아이콘(`IconName::WindowClose` 등)은 그대로 쓴다. lucide 에 없는 것은 picell-gpui 의 앱 아이콘(lucide 결)을 가져온다(`eject`).
 
 ### 규칙 16: 줄바꿈은 LF — 파일을 통째로 다시 쓰지 않는다
 부분 수정은 `Edit` 로. 스크립트로 고쳤으면 `git diff --stat` 으로 규모를 본다.
@@ -183,6 +184,22 @@ Kit 기본 아이콘(`IconName::WindowClose` 등)은 그대로 쓴다.
 - 겹친 창의 위아래는 **최근 활성화 순서**로 본다 — GPUI `window_stack` 이 Windows 에서 비어 있다.
 - 끌기 상태는 마우스가 움직일 때마다 알린다. **큰 뷰는 그걸 render 에서 읽지 않는다** — 필요한 작은 값만 관찰해 바뀔 때만
   다시 그린다(`CommanderWindow::sync_shown` 선례).
+
+## 사이드바 자리 (드라이브·클라우드 — picell-gpui 에서 옮겼다)
+
+목록은 [`places`](src/places/mod.rs)(앱 전역 `Places`), OS 에 묻는 일은 [`platform::volumes`](src/platform/volumes/mod.rs) façade.
+
+- **클라우드는 지금 등록된 동기화 루트만** — Windows Cloud Files API(`StorageProviderSyncRootManager`), macOS File Provider
+  (`~/Library/CloudStorage`)와 iCloud Drive. 서비스마다 알려진 폴더(`~/Dropbox`·`~/iCloudDrive`)가 있는지로 찾지 않는다 — 앱을
+  지워도 사용자 파일이 든 폴더는 남아 지운 서비스가 계속 보인다(rustyfiles 의 문제). 클라우드 앱이 드라이브 문자로 붙인 볼륨
+  (장치 제조사 CBFS — 네이버 MYBOX, 볼륨 이름 "Google Drive" + 저장 장치 설명 없는 가상 볼륨 — Google Drive)은 드라이브가
+  아니라 클라우드 묶음에 둔다.
+- **드라이브 종류는 버스로 가른다**(Windows IOCTL `BusType`, macOS DiskArbitration 프로토콜) — `DRIVE_REMOVABLE` 표시는 믿지 않는다.
+  꺼내기 단추는 `VolumeKind::is_ejectable`(USB·SD·외장) 하나로 정한다.
+- **네트워크 볼륨은 서버에 묻지 않는다** — 이름은 연결 표·마운트 표에서, 용량은 없다. 응답 없는 서버는 한 번에 수십 초를 막는다.
+- **꺼내기는 장치를 꺼낸다**(Windows `CM_Request_Device_EjectW` 에 디스크의 부모 노드, macOS `diskutil eject`). ⚠ Windows 는
+  veto 버퍼를 꼭 넘긴다 — NULL 이면 PnP 가 메시지 경로로 가 백그라운드 호출이 실패한다. 막힌(veto) 실패는 15초까지 다시 해 본다.
+- 목록은 2초마다 백그라운드에서 다시 읽고 **바뀌었을 때만** 전역을 쓴다 — 용량은 보이는 만큼만 견준다(`Space` 의 `PartialEq`).
 
 ## 창 제어 (picell-gpui 에서 옮겼다)
 
@@ -281,14 +298,15 @@ src/
 ├── app/             창 열기·닫기(open_window = 창을 여는 유일한 길, placement = 모니터 맞추기·첫 창 크기·계단), 창 루트 뷰 CommanderWindow,
 │                    commands(단축키·메뉴), window_memory(창 배치 기억), esc_hold(Esc 길게 누르기)
 ├── tabs/            작업공간 탭 — 탭줄·끌기·고스트 (mod.rs 의 표)
-├── ui/              타이틀바·창 조절 단추·도구줄·사이드바, 크롬 치수(chrome.rs), 틀 경계 선(frame_edge.rs),
+├── ui/              타이틀바·창 조절 단추·도구줄, sidebar/(사이드바 — 자리 행·꺼내기 단추), 크롬 치수(chrome.rs), 틀 경계 선(frame_edge.rs),
 │                    테마 토글(theme_switch.rs), 구분선(divider.rs — 규칙 22),
 │                    workbench/(작업대 — 명령 모음·두 판·오른쪽 패널(선반·미리보기)·상태줄을 한 우물에, mod.rs 의 표)
 ├── dev_automation/  개발용 자동화 채널 (디버그 빌드 전용 — 격리 실행 가상 입력·가상 커서·캡처)
 ├── workspace/       작업공간 모델·저장소 (Global) — 판 상태(두 판의 위치·고른 항목, 초점 판)는 작업공간마다 `Entity<Panes>`
 │                    (자주 바뀌어 전역과 뗐다 — 읽는 도구줄·작업대만 다시 그린다)
+├── places/          사이드바 자리 (Global `Places`) — 즐겨찾기 폴더·드라이브(종류·용량)·클라우드·리눅스, 2초마다 다시 읽기, 꺼내기 재시도
 ├── platform/        OS 별 façade — mod.rs(공통 함수) + windows.rs·macos.rs·other.rs (화면 공간 변환, 창 옮기기·클로킹, 화면에 보이는지,
-│                    가장자리 자석) + magnet.rs(자석 계산)
+│                    가장자리 자석) + magnet.rs(자석 계산) + volumes/(드라이브·클라우드·WSL 목록, 꺼내기 — 같은 façade 꼴)
 ├── data_dir.rs      앱 데이터 폴더 (창 배치 — 자동화 인스턴스는 격리 폴더)
 ├── theme.rs         팔레트 → Kit 토큰
 └── assets.rs        앱 아이콘 (assets/icons)

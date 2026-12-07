@@ -20,7 +20,7 @@
 //!
 //! 외관은 OS 를 따르다가 사이드바의 테마 토글([`toggle_mode`])로 고르면 그 뒤로는 따르지 않는다 — 앱을 끝내면 잊는다.
 
-use gpui::{App, Global, Hsla, Rgba, SharedString, Window};
+use gpui::{App, Global, Hsla, Rgba, SharedString, Styled, Window, rems};
 use gpui_component::{ActiveTheme as _, Theme, ThemeConfig, ThemeConfigColors, ThemeMode};
 use std::rc::Rc;
 
@@ -124,6 +124,19 @@ pub struct AppColors {
     pub field: Hsla,
     pub well_line: Hsla,
 }
+
+/// `text_xs`(0.75rem) 아래 한 단계 — 곁 정보(사이드바 드라이브의 남은 자리)에 쓴다.
+const TEXT_2XS: f32 = 0.625;
+
+/// GPUI 글자 크기 헬퍼(`text_xs`·`text_sm`·`text_base`·`text_lg`)에 없는 단계. 글자 크기 단계는 **여기에만** 더한다(규칙 2 — 다른
+/// 파일의 `.text_size(..)` 는 소스 규칙이 막는다). 색이 팔레트에만 사는 것과 같다.
+pub trait TextSizeExt: Styled {
+    fn text_2xs(self) -> Self {
+        self.text_size(rems(TEXT_2XS))
+    }
+}
+
+impl<E: Styled> TextSizeExt for E {}
 
 /// 지금 외관의 앱 고유 색.
 pub fn app_colors(cx: &App) -> AppColors {

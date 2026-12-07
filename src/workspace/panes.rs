@@ -35,9 +35,9 @@ impl Pane {
         Self { location, selection: Selection::default() }
     }
 
-    /// 위치의 마지막 폴더 이름 — 드라이브 뿌리면 드라이브 이름(`C:`).
+    /// 위치의 마지막 폴더 이름 — 드라이브 뿌리면 드라이브 이름(`C:`), 조각이 없는 맥 루트는 위치 그대로(`/`).
     pub fn folder_name(&self) -> &str {
-        self.location.rsplit(['\\', '/']).find(|s| !s.is_empty()).unwrap_or_default()
+        self.location.rsplit(['\\', '/']).find(|s| !s.is_empty()).unwrap_or(&self.location)
     }
 }
 
@@ -76,6 +76,16 @@ impl Panes {
     pub fn click_blank(&mut self, side: Side) {
         self.focused = side;
         self.panes[side.index()].selection.clear();
+    }
+
+    /// 초점 판이 다른 자리로 간다(사이드바 항목을 눌렀다) — 고름은 걷는다. 이미 거기면 아무것도 바꾸지 않고 `false`.
+    pub fn navigate(&mut self, location: SharedString) -> bool {
+        let pane = &mut self.panes[self.focused.index()];
+        if pane.location == location {
+            return false;
+        }
+        *pane = Pane::at(location);
+        true
     }
 }
 
@@ -117,9 +127,22 @@ mod tests {
     }
 
     #[test]
+    fn navigate_moves_only_the_focused_pane_and_clears_its_selection() {
+        let mut panes = panes();
+        panes.click_entry(Side::Left, 3, false);
+        panes.click_entry(Side::Right, 1, false);
+        assert!(panes.navigate(r"E:\".into()));
+        assert_eq!(panes.pane(Side::Right).location.as_ref(), r"E:\");
+        assert_eq!(panes.pane(Side::Right).selection.len(), 0);
+        assert_eq!(panes.pane(Side::Left).selection.single(), Some(3), "다른 판은 그대로");
+        assert!(!panes.navigate(r"E:\".into()), "같은 자리면 바뀐 게 없다");
+    }
+
+    #[test]
     fn folder_name_is_last_segment() {
         let panes = panes();
         assert_eq!(panes.pane(Side::Left).folder_name(), "Documents");
         assert_eq!(panes.pane(Side::Right).folder_name(), "D:");
+        assert_eq!(Pane::at("/".into()).folder_name(), "/");
     }
 }

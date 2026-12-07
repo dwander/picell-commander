@@ -69,9 +69,11 @@ const RULES: &[Rule] = &[
     },
     Rule {
         name: "글자 크기 직접 지정",
-        fix: "규칙 2 — `.text_size(..)` 대신 `.text_xs()`·`.text_sm()`·`.text_base()`·`.text_lg()`",
+        fix: "규칙 2 — `.text_size(..)` 대신 `.text_xs()`·`.text_sm()`·`.text_base()`·`.text_lg()`, 더 작은 단계는 \
+              `.text_2xs()`(theme::TextSizeExt). 새 단계는 theme.rs 에만 더한다",
         pattern: r"\.text_size\(",
-        applies: |_| true,
+        // 글자 크기 단계를 정의하는 곳 — 색 리터럴이 팔레트(theme.rs)에만 사는 것과 같다.
+        applies: |path| path != "theme.rs",
         allowed: &[],
     },
     Rule {

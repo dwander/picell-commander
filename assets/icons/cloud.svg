@@ -1,6 +1,6 @@
 <!-- @license lucide-static v0.575.0 - ISC -->
 <svg
-  class="lucide lucide-clock"
+  class="lucide lucide-cloud"
   xmlns="http://www.w3.org/2000/svg"
   width="24"
   height="24"
@@ -11,6 +11,5 @@
   stroke-linecap="round"
   stroke-linejoin="round"
 >
-  <circle cx="12" cy="12" r="10" />
-  <path d="M12 6v6l4 2" />
+  <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
 </svg>

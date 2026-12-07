@@ -9,6 +9,7 @@
 //!   주 화면 높이로 뒤집은 것. GPUI 를 거치지 않고 NSWindow·NSScreen 에서 직접 읽는다.
 
 mod magnet;
+pub mod volumes;
 
 use gpui::{App, Bounds, DisplayId, Pixels, Point, Window};
 

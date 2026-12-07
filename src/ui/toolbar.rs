@@ -52,7 +52,11 @@ impl Render for Toolbar {
 fn toolbar(location: SharedString, cx: &App) -> impl IntoElement {
     let theme = cx.theme();
     let hover = theme.list_hover;
-    let crumbs = location.split(['\\', '/']).filter(|s| !s.is_empty()).map(SharedString::from).collect::<Vec<_>>();
+    let mut crumbs = location.split(['\\', '/']).filter(|s| !s.is_empty()).map(SharedString::from).collect::<Vec<_>>();
+    // 조각이 없는 맥 루트(`/`)는 위치 그대로 한 조각.
+    if crumbs.is_empty() && !location.is_empty() {
+        crumbs.push(location.clone());
+    }
     let last = crumbs.len().saturating_sub(1);
 
     let path = field(cx)

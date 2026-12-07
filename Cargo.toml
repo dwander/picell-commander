@@ -51,6 +51,20 @@ windows = { version = "0.62", features = [
     "Win32_UI_HiDpi",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
+    # 사이드바 드라이브(platform/volumes) — 드라이브 종류·이름·용량(FileSystem), 버스 종류 IOCTL(IO·Ioctl, CreateFileW 의
+    # SECURITY_ATTRIBUTES 인자가 Security), 매핑된 네트워크 드라이브(WNet), 매체 없는 드라이브의 오류 대화상자 막기(Debug),
+    # 안전 제거(DeviceAndDriverInstallation), WSL 배포판 목록(Registry).
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_Security",
+    "Win32_NetworkManagement_WNet",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_System_Registry",
+    # 클라우드 폴더 — Cloud Files API 에 지금 등록된 동기화 루트(WinRT StorageProviderSyncRootManager).
+    "Foundation_Collections",
+    "Storage_Provider",
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -61,6 +75,11 @@ objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSDictionary", "NSGeometry", "NSNotification", "NSString", "block2"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSEvent", "NSRunningApplication", "NSWorkspace", "libc", "block2"] }
 block2 = "0.6"
+# 사이드바 볼륨(platform/volumes/macos.rs) — 볼륨 종류를 DiskArbitration 설명 사전(CF 타입)으로 읽고, 마운트 표·용량은
+# getfsstat·statvfs(libc), SMB 공유 이름의 `%20` 풀기(percent-encoding). 셋 다 GPUI 가 이미 끌어오는 버전이다.
+core-foundation = "0.10"
+libc = "0.2"
+percent-encoding = "2"
 
 # accesskit_macos 0.26.3: 창을 닫을 때 SubclassingAdapter 가 KVO 가 덮어쓴 contentView isa 를 조건 없이 되돌려,
 # 터치바 달린 Mac 에서 NSRangeException(_NSTouchBarFinderObservation) 으로 앱이 죽는다 — 맥에서 탭 하나짜리 창을 합칠 때

@@ -5,7 +5,7 @@ use super::esc_hold::EscHold;
 use super::{APP_NAME, window_memory};
 use crate::tabs::{TabList, TabStrip, drag, hosts};
 use crate::ui::GUTTER;
-use crate::ui::sidebar::sidebar;
+use crate::ui::sidebar::Sidebar;
 use crate::ui::title_bar::{TitleDragArmed, title_bar};
 use crate::ui::toolbar::Toolbar;
 use crate::ui::workbench::Workbench;
@@ -38,9 +38,11 @@ pub struct CommanderWindow {
     id: WindowId,
     tabs: Entity<TabList>,
     strip: Entity<TabStrip>,
-    /// 도구줄(이동·초점 판 경로·검색)과 가운데 파일 작업 칸(판·명령 모음·상태줄·오른쪽 패널) — 보여 줄 작업공간의 판을
-    /// 그린다. 어느 작업공간인지는 [`Self::sync_shown`] 이 알려 주고, 판이 바뀌면 둘만 다시 그려진다(창 루트는 판을 읽지 않는다).
+    /// 도구줄(이동·초점 판 경로·검색), 사이드바(누르면 초점 판이 그리로 간다), 가운데 파일 작업 칸(판·명령 모음·상태줄·오른쪽
+    /// 패널) — 보여 줄 작업공간의 판을 그린다. 어느 작업공간인지는 [`Self::sync_shown`] 이 알려 주고, 판이 바뀌면 이 뷰들만
+    /// 다시 그려진다(창 루트는 판을 읽지 않는다).
     toolbar: Entity<Toolbar>,
+    sidebar: Entity<Sidebar>,
     workbench: Entity<Workbench>,
     /// 본문이 보여 줄 작업공간 — 탭 끌기 미리보기까지 반영한 값([`drag::shown_active`]).
     /// 끌기 상태는 마우스가 움직일 때마다 알리므로, 이 값이 **바뀔 때만** 도구줄·작업대에 알린다.
@@ -107,12 +109,14 @@ impl CommanderWindow {
         let shown = tabs.read(cx).active();
         let panes = shown.and_then(|id| WorkspaceStore::panes(id, cx));
         let toolbar = cx.new(|_| Toolbar::new(panes.clone()));
+        let sidebar = cx.new(|cx| Sidebar::new(panes.clone(), cx));
         let workbench = cx.new(|_| Workbench::new(panes));
         let this = Self {
             id: window.window_handle().window_id(),
             tabs,
             strip,
             toolbar,
+            sidebar,
             workbench,
             shown,
             chrome: ChromeState::of(window),
@@ -140,9 +144,10 @@ impl CommanderWindow {
         let shown = drag::shown_active(list.tabs(), list.active(), preview);
         if shown != self.shown {
             self.shown = shown;
-            // 창 루트는 작업공간을 그리지 않는다 — 그리는 두 뷰에만 알린다.
+            // 창 루트는 작업공간을 그리지 않는다 — 그리는 뷰들에만 알린다.
             let panes = shown.and_then(|id| WorkspaceStore::panes(id, cx));
             self.toolbar.update(cx, |toolbar, cx| toolbar.show(panes.clone(), cx));
+            self.sidebar.update(cx, |sidebar, cx| sidebar.show(panes.clone(), cx));
             self.workbench.update(cx, |workbench, cx| workbench.show(panes, cx));
         }
     }
@@ -201,7 +206,7 @@ impl Render for CommanderWindow {
                             .flex_1()
                             .min_h_0()
                             .gap(px(GUTTER))
-                            .when(self.sidebar_open, |row| row.child(sidebar(cx)))
+                            .when(self.sidebar_open, |row| row.child(self.sidebar.clone()))
                             .child(self.workbench.clone()),
                     ),
             )
