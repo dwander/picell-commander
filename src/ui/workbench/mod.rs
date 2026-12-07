@@ -11,6 +11,7 @@
 //! |---|---|
 //! | [`file_pane`](mod@file_pane) | 판 하나 — 경로 머리·열 머리·항목 행 (목업 항목) |
 //! | [`side_panel`](mod@side_panel) | 오른쪽 패널의 종류와 틀(머리·닫기·빈 상태) |
+//! | [`split`] | 칸 너비 — 두 판 사이·패널 가장자리 끌기(두 판 같은 폭에서 멈춤), 너비 기억 |
 //! | [`shelf`] | 선반 패널 몸통 |
 //! | [`preview`] | 미리보기 패널 몸통 |
 //! | [`command_bar`](mod@command_bar) | 명령 모음 |
@@ -18,23 +19,26 @@
 //!
 //! 판 상태(판마다 위치·고른 항목, 초점 판)는 작업공간 모델에 있다([`crate::workspace::Panes`]) — 탭마다 따로고, 탭을 다른
 //! 창으로 옮겨도 따라간다. 이 뷰는 보여 줄 작업공간의 판 엔티티를 render 에서 읽으므로 판이 바뀌면 다시 그려진다. 열린 오른쪽
-//! 패널만 창마다 이 뷰가 든다 — 패널 토글은 작업대만 다시 그린다.
+//! 패널과 칸 너비는 창마다 이 뷰가 든다 — 패널 토글·끌기는 작업대만 다시 그린다. 둘 다 바꾸면 기억해 새 창·다음 실행이 이어받는다.
 
 mod command_bar;
 mod file_pane;
 mod preview;
 mod shelf;
 mod side_panel;
+mod split;
 mod status_bar;
 
 use crate::ui::divider::Divider;
+use crate::ui::layout_memory;
 use crate::workspace::{Panes, Side};
 use command_bar::command_bar;
 use file_pane::{ENTRIES, file_pane};
 use gpui::prelude::FluentBuilder as _;
-use gpui::{Context, Entity, IntoElement, ParentElement as _, Render, Styled as _, Window, px};
+use gpui::{App, Context, Entity, IntoElement, ParentElement as _, Render, Styled as _, Window, px};
 use gpui_component::{ActiveTheme as _, h_flex, v_flex};
 use side_panel::{SidePanel, side_panel};
+use split::{Widths, remember_panels, remembered_panels};
 use status_bar::status_bar;
 use std::collections::BTreeSet;
 
@@ -44,13 +48,16 @@ const RADIUS: f32 = 8.0;
 pub struct Workbench {
     /// 보여 줄 작업공간의 두 판 — 창의 본문이 보여 주는 작업공간의 것([`crate::app::CommanderWindow`] 이 알려 준다).
     panes: Option<Entity<Panes>>,
-    /// 열린 오른쪽 패널 — 창마다. 판 옆에 [`SidePanel::ALL`] 차례로 선다.
+    /// 열린 오른쪽 패널 — 창마다, 기억한 것으로 시작한다. 판 옆에 [`SidePanel::ALL`] 차례로 선다.
     panels: BTreeSet<SidePanel>,
+    /// 두 판의 나눔과 패널 폭 — 창마다, 기억한 너비로 시작한다.
+    widths: Widths,
 }
 
 impl Workbench {
-    pub fn new(panes: Option<Entity<Panes>>) -> Self {
-        Self { panes, panels: BTreeSet::new() }
+    pub fn new(panes: Option<Entity<Panes>>, cx: &App) -> Self {
+        let layout = layout_memory::layout(cx);
+        Self { panes, panels: remembered_panels(layout), widths: Widths::remembered(layout) }
     }
 
     /// 보여 줄 작업공간이 바뀌었다.
@@ -85,6 +92,7 @@ impl Workbench {
         if !self.panels.remove(&panel) {
             self.panels.insert(panel);
         }
+        remember_panels(&self.panels, cx);
         cx.notify();
     }
 }
@@ -96,7 +104,8 @@ impl Render for Workbench {
         let contents = self.panes.as_ref().map(|panes| {
             let panes = panes.read(cx);
             let focused = panes.focused_pane();
-            let pane = |side: Side| file_pane(side, panes.pane(side), side == panes.focused(), cx);
+            let pane = |side: Side| file_pane(side, panes.pane(side), side == panes.focused(), cx).into_any_element();
+            let divider = || Divider::vertical().in_well().into_any_element();
             let panels = self.panels.iter().map(|&panel| {
                 let body = match panel {
                     SidePanel::Shelf => shelf::shelf(cx),
@@ -105,15 +114,15 @@ impl Render for Workbench {
                         preview::preview(selection.len(), selection.single().map(|i| &ENTRIES[i]), cx)
                     }
                 };
-                h_flex().h_full().child(Divider::vertical().in_well()).child(side_panel(panel, body, cx))
+                let panel_body = side_panel(panel, body, cx).into_any_element();
+                self.panel_slot(panel, divider(), panel_body, cx)
             });
             let row = h_flex()
                 .flex_1()
                 .min_h_0()
-                .child(pane(Side::Left))
-                .child(Divider::vertical().in_well())
-                .child(pane(Side::Right))
+                .child(self.panes_area(pane(Side::Left), pane(Side::Right), divider(), cx))
                 .children(panels);
+            let row = self.with_panel_listeners(row, cx);
             let status =
                 status_bar(focused.folder_name().to_string().into(), ENTRIES.len(), focused.selection.len(), cx);
             (row, status)

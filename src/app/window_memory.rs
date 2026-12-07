@@ -25,20 +25,15 @@ use crate::tabs::hosts;
 use gpui::{
     App, AppContext as _, Bounds, Global, Pixels, Point, Size, Task, Window, WindowBounds, WindowId, point, px, size,
 };
+use crate::data_dir;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::io;
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 /// 저장 파일 이름. 설정이 아니라 창 상태라 따로 둔다 — 망가져도 버리고 기본 자리에 열면 그만이다.
 const FILE_NAME: &str = "window.json";
 /// 창이 이만큼 가만히 있으면 저장한다 — 끄는 동안 이동마다 쓰지 않게.
 const SAVE_DELAY: Duration = Duration::from_millis(500);
-
-/// 임시 파일 번호 — 앱이 여럿 떠 있거나 쓰기가 겹쳐도 남이 반쯤 쓴 파일을 바꿔 끼우지 않게 쓰기마다 이름이 다르다.
-static NEXT_TEMP: AtomicU32 = AtomicU32::new(0);
 
 /// 저장하는 창 배치.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -138,7 +133,7 @@ fn start_save(cx: &mut App) -> Option<Task<Option<SavedWindow>>> {
     let last = cx.global::<LastWindow>();
     let saved = last.current.clone().filter(|saved| last.on_disk.as_ref() != Some(saved))?;
     Some(cx.background_spawn(async move {
-        match write(&saved) {
+        match data_dir::write_json(FILE_NAME, &saved) {
             Ok(()) => Some(saved),
             Err(error) => {
                 eprintln!("창 배치를 저장하지 못했다: {error}");
@@ -216,29 +211,9 @@ impl SavedWindow {
     }
 }
 
-fn file_path() -> PathBuf {
-    crate::data_dir::data_dir().join(FILE_NAME)
-}
-
 /// 저장된 배치. 없거나 읽을 수 없으면 `None` — 기본 자리에 열고 다음 저장이 덮어쓴다.
 fn read() -> Option<SavedWindow> {
-    let bytes = std::fs::read(file_path()).ok()?;
-    serde_json::from_slice::<SavedWindow>(&bytes).ok().filter(SavedWindow::is_usable)
-}
-
-/// 임시 파일에 쓰고 바꿔 끼운다 — 쓰다 끝나도 앞의 배치가 남는다.
-fn write(saved: &SavedWindow) -> io::Result<()> {
-    let path = file_path();
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let number = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
-    let temp = path.with_extension(format!("json.{}-{number}.tmp", std::process::id()));
-    let written = std::fs::write(&temp, serde_json::to_vec_pretty(saved)?).and_then(|()| std::fs::rename(&temp, &path));
-    if written.is_err() {
-        let _ = std::fs::remove_file(&temp);
-    }
-    written
+    data_dir::read_json::<SavedWindow>(FILE_NAME).filter(SavedWindow::is_usable)
 }
 
 #[cfg(test)]

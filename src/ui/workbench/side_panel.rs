@@ -1,7 +1,7 @@
 //! 오른쪽 패널 — 판 줄 오른쪽 끝에 여는 칸. 명령 모음 오른쪽 끝의 토글이나 패널 머리의 닫기로 열고 닫는다.
 //!
 //! 패널은 판 옆에 차례로 선다([`SidePanel::ALL`] 순서 — 여는 순서와 무관하게 늘 같은 자리). 새 패널은 여기에 종류를 더하고
-//! 몸통 하나를 둔다 — 머리(아이콘·제목·닫기)와 폭은 이 틀이 맡는다.
+//! 몸통 하나를 둔다 — 머리(아이콘·제목·닫기)는 이 틀이 맡는다. 폭은 패널마다 작업대가 든다(끌어 맞춘다 — [`super::split`]).
 
 use super::Workbench;
 use super::file_pane::PANE_HEADER_H;
@@ -43,21 +43,13 @@ impl SidePanel {
         }
     }
 
-    /// 패널 폭.
-    fn width(self) -> f32 {
-        match self {
-            Self::Shelf => 240.0,
-            Self::Preview => 280.0,
-        }
-    }
-
     /// 패널마다 하나씩인 요소의 id — `role` 은 그 요소가 하는 일(닫기·토글).
     pub fn element_id(self, role: &'static str) -> ElementId {
         (role, self as usize).into()
     }
 }
 
-/// 패널 틀 — 머리(아이콘·제목·닫기) 아래 몸통.
+/// 패널 틀 — 머리(아이콘·제목·닫기) 아래 몸통. 폭은 감싸는 패널 자리를 채운다([`super::split`]).
 pub fn side_panel(panel: SidePanel, body: AnyElement, cx: &Context<Workbench>) -> impl IntoElement {
     let theme = cx.theme();
     let close = icon_button(panel.element_id("panel-close"), AppIcon::X, theme.list_hover)
@@ -65,8 +57,8 @@ pub fn side_panel(panel: SidePanel, body: AnyElement, cx: &Context<Workbench>) -
         .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.toggle_panel(panel, cx)));
 
     v_flex()
-        .w(px(panel.width()))
-        .flex_shrink_0()
+        .flex_1()
+        .min_w_0()
         .h_full()
         .overflow_hidden()
         .child(

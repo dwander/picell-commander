@@ -25,6 +25,7 @@ fn main() {
         theme::init(cx);
         tabs::init(cx);
         places::init(cx);
+        ui::layout_memory::init(cx);
         app::init(cx);
         // 자동화 채널(디버그 빌드 + COMMANDER_AUTOMATION) — 가상 커서가 창 루트 플러그인이라 첫 창보다 먼저.
         dev_automation::init(cx);

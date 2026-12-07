@@ -17,7 +17,7 @@ while [ $# -gt 0 ]; do
     --data-dir) data_dir="$2"; shift 2 ;;
     --profile) profile="$2"; shift 2 ;;
     --allow-stale) allow_stale=1; shift ;;   # 일부러 옛 빌드를 볼 때만
-    --keep-state) keep_state=1; shift ;;     # 지난 실행의 창 배치(window.json)를 남긴다 — 배치 복원을 볼 때만
+    --keep-state) keep_state=1; shift ;;     # 지난 실행의 창 배치(window.json)·칸 너비(layout.json)를 남긴다 — 복원을 볼 때만
     *) echo "알 수 없는 인자: $1" >&2; exit 1 ;;
   esac
 done
@@ -35,7 +35,7 @@ if [ -f "$endpoint" ]; then
   rm -f "$endpoint"
 fi
 # 기본은 지난 창 배치를 지운다 — 늘 같은 자리·크기로 연다.
-[ -n "$keep_state" ] || rm -f "$data_dir/window.json"
+[ -n "$keep_state" ] || rm -f "$data_dir/window.json" "$data_dir/layout.json"
 
 exe="$target/$profile/PicellCommander"
 if [ "$profile" = "debug" ]; then build="cargo build"; else build="cargo build --profile $profile"; fi

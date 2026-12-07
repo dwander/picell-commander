@@ -96,7 +96,7 @@
 |---|---|---|
 | UI | `struct` + `Render` | `TabStrip`, `CommanderWindow` |
 | 상태 | `Global`, 엔티티 | `WorkspaceStore`, `TabDrag`, `Places`, `Entity<TabList>`, `Entity<Panes>` |
-| 로직 | 순수 모듈 (gpui 렌더 의존 없음) | `tabs::layout`, `tabs::tab_list`, `tabs::tween`, `tabs::shape`, `places::volume` |
+| 로직 | 순수 모듈 (gpui 렌더 의존 없음) | `tabs::layout`, `tabs::tab_list`, `tabs::tween`, `tabs::shape`, `places::volume`, `ui::resize` |
 
 순수 로직은 단위 테스트를 붙인다.
 
@@ -236,6 +236,9 @@ Kit 기본 아이콘(`IconName::WindowClose` 등)은 그대로 쓴다. lucide �
 ## GPUI 함정 (picell-gpui 에서 밟아 본 것 중 이 앱에 걸리는 것)
 
 ### 오버레이·입력
+- **칸 크기 조절 끌기에 GPUI `on_drag` 를 쓰지 않는다** — GPUI 는 끄는 동안 마우스가 움직일 때마다 `window.refresh()` 로 창 전체를
+  다시 빌드한다. 손잡이를 누르면 그 뷰가 "끄는 중" 으로 적고 끄는 동안만 창 단위 리스너를 단다([`ui::sash`](src/ui/sash.rs) — 탭줄과
+  같은 길). 손잡이·리스너 캔버스는 절대 위치로 — 감싸는 칸을 두면 그 칸이 부모의 `gap` 한 칸을 먹는다.
 - 백드롭은 `.occlude()` + 닫기는 `on_click`(`on_mouse_down` 금지 — press-through).
 - `track_focus` 요소는 클릭 시 포커스를 가져간다. 포커스를 쥔 요소가 사라지면 단축키가 죽는다.
 - Kit `Root` 는 dialog/notification 레이어를 자동으로 그리지 않는다 — 루트 뷰가 직접 마운트한다.
@@ -299,7 +302,8 @@ src/
 │                    commands(단축키·메뉴), window_memory(창 배치 기억), esc_hold(Esc 길게 누르기)
 ├── tabs/            작업공간 탭 — 탭줄·끌기·고스트 (mod.rs 의 표)
 ├── ui/              타이틀바·창 조절 단추·도구줄, sidebar/(사이드바 — 자리 행·꺼내기 단추), 크롬 치수(chrome.rs), 틀 경계 선(frame_edge.rs),
-│                    테마 토글(theme_switch.rs), 구분선(divider.rs — 규칙 22),
+│                    테마 토글(theme_switch.rs), 구분선(divider.rs — 규칙 22), 칸 크기 조절 손잡이(sash.rs)·계산(resize.rs)·
+│                    너비·패널 열림 기억(layout_memory.rs — 사이드바·패널은 폭, 두 판은 나눔 몫만),
 │                    workbench/(작업대 — 명령 모음·두 판·오른쪽 패널(선반·미리보기)·상태줄을 한 우물에, mod.rs 의 표)
 ├── dev_automation/  개발용 자동화 채널 (디버그 빌드 전용 — 격리 실행 가상 입력·가상 커서·캡처)
 ├── workspace/       작업공간 모델·저장소 (Global) — 판 상태(두 판의 위치·고른 항목, 초점 판)는 작업공간마다 `Entity<Panes>`
@@ -307,7 +311,7 @@ src/
 ├── places/          사이드바 자리 (Global `Places`) — 즐겨찾기 폴더·드라이브(종류·용량)·클라우드·리눅스, 2초마다 다시 읽기, 꺼내기 재시도
 ├── platform/        OS 별 façade — mod.rs(공통 함수) + windows.rs·macos.rs·other.rs (화면 공간 변환, 창 옮기기·클로킹, 화면에 보이는지,
 │                    가장자리 자석) + magnet.rs(자석 계산) + volumes/(드라이브·클라우드·WSL 목록, 꺼내기 — 같은 façade 꼴)
-├── data_dir.rs      앱 데이터 폴더 (창 배치 — 자동화 인스턴스는 격리 폴더)
+├── data_dir.rs      앱 데이터 폴더 (창 배치·칸 너비 JSON 읽기·쓰기 — 자동화 인스턴스는 격리 폴더)
 ├── theme.rs         팔레트 → Kit 토큰
 └── assets.rs        앱 아이콘 (assets/icons)
 .claude/skills/handoff/   윈도우 ↔ 맥 확인 요청·결과 우편함 (/handoff, scripts/handoff.py)

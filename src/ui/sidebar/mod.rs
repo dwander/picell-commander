@@ -1,6 +1,9 @@
 //! 사이드바 — 즐겨찾기 폴더, 드라이브(용량·꺼내기), 클라우드 폴더, 리눅스 배포판([`crate::places`]). 타이틀바 왼쪽 토글로 접는다.
 //! 항목을 누르면 초점 판이 그리로 간다. 초점 판이 보고 있는 자리의 행이 고른 행이다.
 //!
+//! 오른쪽 가장자리(본문 여백)를 끌어 폭을 바꾼다 — 창마다 따로, 끌기를 마친 폭은 새 창·다음 실행이 이어받는다
+//! ([`super::layout_memory`]).
+//!
 //! 묶음 제목을 누르면 그 묶음을 접는다(창마다). 묶음이 비면 제목째 숨는다. 목록이 넘치면 오른쪽에 스크롤 막대 자리를 비우고
 //! 막대를 세운다 — 넘치지 않으면 그 자리도 없다([`Sidebar::scroll_area`]).
 //!
@@ -14,6 +17,9 @@ mod row;
 
 use super::GUTTER;
 use super::label_button::label_button;
+use super::layout_memory;
+use super::resize::{self, Resize};
+use super::sash::{SASH_W, SashLook, drag_listeners, sash};
 use super::theme_switch::theme_switch;
 use crate::assets::AppIcon;
 use crate::places::{self, Place, Places, Volume};
@@ -21,8 +27,9 @@ use crate::workspace::Panes;
 use eject::eject_slot;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render,
-    ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Window, canvas, div, px,
+    AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
+    ParentElement as _, Pixels, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Subscription, Window, canvas, div, px,
 };
 use gpui_component::scroll::{Scrollbar, ScrollbarMode, ScrollbarThumbStyle};
 use gpui_component::tooltip::Tooltip;
@@ -31,8 +38,11 @@ use row::{name_label, place_icon, row, volume_body, volume_icon};
 use std::collections::BTreeSet;
 use std::path::Path;
 
-/// 사이드바 폭 — 항목 폭 그대로다. 둘레 여백은 감싸는 쪽이 준다([`super::GUTTER`]).
+/// 사이드바 처음 폭(기억이 없을 때) — 항목 폭 그대로다. 둘레 여백은 감싸는 쪽이 준다([`super::GUTTER`]).
 pub const SIDEBAR_W: f32 = 204.0;
+/// 끌어서 맞출 수 있는 폭 — 좁으면 드라이브 이름·남은 자리가 읽히지 않고, 넓으면 판 자리를 먹는다.
+const SIDEBAR_MIN_W: f32 = 160.0;
+const SIDEBAR_MAX_W: f32 = 420.0;
 /// 묶음 제목의 접기 화살표 — 펼친 묶음은 제목에 마우스를 올렸을 때만 보인다.
 const CHEVRON_HIDDEN_OPACITY: f32 = 0.0;
 /// 스크롤 막대 자리 폭 — 목록이 넘칠 때만 목록 오른쪽에 비운다.
@@ -81,6 +91,10 @@ pub struct Sidebar {
     current: Option<SharedString>,
     /// 접은 묶음 — 창마다.
     folded: BTreeSet<Section>,
+    /// 폭 — 창마다. 끌기를 마치면 기억한다.
+    width: f32,
+    /// 가장자리를 끄는 중.
+    resizing: Option<Resize>,
     scroll: ScrollHandle,
     /// 목록이 넘치는가 — 막대 자리를 비울지. 배치가 끝나야 알아서 그린 뒤에 잰다([`Self::scroll_area`]).
     overflows: bool,
@@ -94,6 +108,8 @@ impl Sidebar {
             panes: None,
             current: None,
             folded: BTreeSet::new(),
+            width: resize::fit(layout_memory::layout(cx).sidebar, SIDEBAR_MIN_W, SIDEBAR_MAX_W),
+            resizing: None,
             scroll: ScrollHandle::default(),
             overflows: false,
             _watch_panes: None,
@@ -133,6 +149,58 @@ impl Sidebar {
                 cx.notify();
             }
         });
+    }
+
+    /// 가장자리를 눌렀다 — 끄는 동안 창 단위 리스너가 달린다([`drag_listeners`]).
+    fn begin_resize(&mut self, x: Pixels, cx: &mut Context<Self>) {
+        self.resizing = Some(Resize::new(x.as_f32(), self.width));
+        cx.notify();
+    }
+
+    fn resize_to(&mut self, x: Pixels, cx: &mut Context<Self>) {
+        let Some(resizing) = self.resizing else {
+            return;
+        };
+        let width = resize::fit(resizing.grow_right(x.as_f32()), SIDEBAR_MIN_W, SIDEBAR_MAX_W);
+        if width != self.width {
+            self.width = width;
+            cx.notify();
+        }
+    }
+
+    /// 끌기를 마쳤다 — 폭을 기억한다.
+    fn end_resize(&mut self, cx: &mut Context<Self>) {
+        if self.resizing.take().is_some() {
+            let width = self.width;
+            layout_memory::remember(cx, |layout| layout.sidebar = width);
+            cx.notify();
+        }
+    }
+
+    /// 오른쪽 가장자리 손잡이 — 사이드바와 작업대 사이 여백 가운데에 선다. 끄는 동안 창 단위 리스너를 함께 단다. 둘 다 절대
+    /// 위치라 사이드바 칸 사이 여백을 차지하지 않는다(감싸면 그 감싼 칸이 여백 한 칸을 먹는다).
+    fn resize_handle(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+        let look = if self.resizing.is_some() { SashLook::Dragging } else { SashLook::Idle };
+        let this = cx.entity().downgrade();
+        let listeners = self.resizing.is_some().then(|| {
+            let end = this.clone();
+            drag_listeners(
+                move |x, _, _, cx| {
+                    let _ = this.update(cx, |sidebar, cx| sidebar.resize_to(x, cx));
+                },
+                move |_, cx| {
+                    let _ = end.update(cx, |sidebar, cx| sidebar.end_resize(cx));
+                },
+            )
+        });
+        let handle = sash("sidebar-sash", look, cx).left(px(self.width + (GUTTER - SASH_W) / 2.0)).on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                this.begin_resize(event.position.x, cx);
+                cx.stop_propagation();
+            }),
+        );
+        std::iter::once(handle.into_any_element()).chain(listeners.map(IntoElement::into_any_element)).collect()
     }
 
     fn toggle_fold(&mut self, section: Section, cx: &mut Context<Self>) {
@@ -288,13 +356,15 @@ impl Render for Sidebar {
         ];
 
         v_flex()
-            .w(px(SIDEBAR_W))
+            .relative()
+            .w(px(self.width))
             .h_full()
             .flex_shrink_0()
             .gap(px(GUTTER))
             .bg(cx.theme().sidebar)
             .child(self.scroll_area(sections.into_iter().flatten(), cx))
             .child(footer(cx))
+            .children(self.resize_handle(cx))
     }
 }
 
