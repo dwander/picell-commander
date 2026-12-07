@@ -14,7 +14,8 @@
 //! - **입력칸**(`field`) — 주소줄·검색칸. 본문에서 한 단계 파인 면이라 테두리 없이 읽힌다 — 두 테마 모두 본문보다 어둡다.
 //!
 //! 상태(호버·고름)는 글자색 계열의 반투명 덧칠이라(`hover`·`selected`) 어느 면 위에서나 같은 세기로 읽힌다 — 면마다 따로
-//! 고르지 않는다. 틀 위의 단추 호버만 탭 호버 면을 쓴다(탭과 같은 높이로 떠오른다).
+//! 고르지 않는다. 틀 위의 단추 호버만 탭 호버 면을 쓴다(탭과 같은 높이로 떠오른다). 스크롤 막대 손잡이도 같은 반투명 글자색이라
+//! 본문·우물 어디서나 보인다.
 //!
 //! Kit 토큰에 맞는 자리가 없는 색은 [`AppColors`] 로 낸다([`app_colors`]) — 새 앱 고유 색은 거기에 더한다.
 //!
@@ -53,6 +54,10 @@ struct Palette {
     hover: &'static str,
     /// 고름 덧칠(반투명) — 고른 항목, 스위치 손잡이.
     selected: &'static str,
+    /// 스크롤 막대 손잡이(반투명) — 쉴 때, 마우스를 올렸을 때·끌 때. 정하지 않으면 Kit 이 `accent`(여기서는 아주 옅은 호버
+    /// 덧칠)로 칠해 밝은 테마에서 거의 안 보였다.
+    scrollbar_thumb: &'static str,
+    scrollbar_thumb_hover: &'static str,
     fg: &'static str,
     fg_muted: &'static str,
     accent: &'static str,
@@ -76,6 +81,8 @@ const DARK: Palette = Palette {
     control_border: "#44444C",
     hover: "#FFFFFF0F",
     selected: "#FFFFFF1F",
+    scrollbar_thumb: "#FFFFFF38",
+    scrollbar_thumb_hover: "#FFFFFF66",
     fg: "#E7E7EA",
     fg_muted: "#9C9CA5",
     accent: "#5B9BFF",
@@ -99,6 +106,8 @@ const LIGHT: Palette = Palette {
     control_border: "#CACFD5",
     hover: "#1E22270B",
     selected: "#1E222717",
+    scrollbar_thumb: "#1E222740",
+    scrollbar_thumb_hover: "#1E222773",
     fg: "#1E2227",
     fg_muted: "#5F6670",
     accent: "#2F6FEB",
@@ -189,6 +198,9 @@ fn build_config(name: &str, mode: ThemeMode, p: &Palette) -> ThemeConfig {
     colors.table_head = c(p.well_header);
     colors.table_hover = c(p.hover);
     colors.table_active = c(p.selected);
+
+    colors.scrollbar_thumb = c(p.scrollbar_thumb);
+    colors.scrollbar_thumb_hover = c(p.scrollbar_thumb_hover);
 
     colors.danger = c(p.danger);
     colors.danger_foreground = c(p.on_danger);
