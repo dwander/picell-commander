@@ -92,6 +92,8 @@ enum Over {
 #[derive(Clone, Copy)]
 enum Ghost {
     NotOpened,
+    /// 여는 중 — 창 열기는 다음 틱에 처리된다. 열리면 [`ghost_opened`] 가 붙인다.
+    Opening,
     Open { handle: AnyWindowHandle, shown: bool },
     /// 만들지 못했다 — 이번 끌기에서는 다시 시도하지 않는다(실패를 마우스 이동마다 되풀이하지 않게).
     Failed,
@@ -163,7 +165,8 @@ fn current(cx: &App) -> (Option<Press>, Option<WindowId>) {
     (state.press, state.session.as_ref().map(|s| s.source))
 }
 
-/// 누름·끌기를 걷어 낸다 — 끌기 중이었으면 그 끌기를 돌려준다(고스트는 이미 닫았다).
+/// 누름·끌기를 걷어 낸다 — 끌기 중이었으면 그 끌기를 돌려준다(고스트는 이미 닫았다 — 여는 중이었으면
+/// 열린 뒤 [`ghost_opened`] 가 닫는다).
 fn take(cx: &mut App) -> Option<Session> {
     let session = entity(cx).update(cx, |state, _| {
         state.press = None;
@@ -470,12 +473,10 @@ fn present(session: &mut Session, cursor: Point<Pixels>, window: &mut Window, cx
             }
             Ghost::NotOpened => {
                 let title = WorkspaceStore::title(session.tab, cx);
-                session.ghost = match ghost::open(title, session.tab_width, cursor, session.grab, cx) {
-                    Some(handle) => Ghost::Open { handle, shown: true },
-                    None => Ghost::Failed,
-                };
+                ghost::open(title, session.tab_width, cursor, session.grab, cx, ghost_opened);
+                session.ghost = Ghost::Opening;
             }
-            Ghost::Failed => {}
+            Ghost::Opening | Ghost::Failed => {}
         },
         (Mode::Window { .. }, Over::Strip { .. }) => {
             if !session.source_cloaked {
@@ -495,6 +496,35 @@ fn present(session: &mut Session, cursor: Point<Pixels>, window: &mut Window, cx
     }
 }
 
+/// 고스트 창이 열렸다(못 열었으면 `None`) — 기다리던 끌기에 붙인다. 그 사이 끌기가 끝났으면(놓기·취소) 바로 닫고,
+/// 커서가 탭줄 위로 돌아가 있으면 감춘다(그 탭줄이 탭을 그린다). 자리는 다음 이동부터 [`present`] 가 맞춘다.
+fn ghost_opened(handle: Option<AnyWindowHandle>, cx: &mut App) {
+    let drag = entity(cx);
+    let waiting = drag.read(cx).session.as_ref().filter(|s| matches!(s.ghost, Ghost::Opening)).map(|s| s.over);
+    let Some(over) = waiting else {
+        if let Some(handle) = handle {
+            ghost::close(handle, cx);
+        }
+        return;
+    };
+    let ghost = match handle {
+        Some(handle) => {
+            let shown = over == Over::Detached;
+            if !shown {
+                ghost::set_shown(handle, false, cx);
+            }
+            Ghost::Open { handle, shown }
+        }
+        None => Ghost::Failed,
+    };
+    // 탭줄이 그리는 미리보기는 그대로라 알리지 않는다.
+    drag.update(cx, |state, _| {
+        if let Some(session) = &mut state.session {
+            session.ghost = ghost;
+        }
+    });
+}
+
 /// 놓았다 — 미리보기대로 탭 목록을 바꾸고 고스트를 걷는다.
 fn finish(cursor: Point<Pixels>, window: &mut Window, cx: &mut App) {
     let Some(session) = take(cx) else {
@@ -507,7 +537,8 @@ fn finish(cursor: Point<Pixels>, window: &mut Window, cx: &mut App) {
     notify(cx);
 }
 
-/// 탭 목록에 놓기를 반영한다. 원래 창이 비어 닫혔으면 `true`.
+/// 탭 목록에 놓기를 반영한다. 원래 창이 그 자리에서 비어 닫혔으면 `true` — 떼어 낸 탭은 새 창이 열린 뒤(다음 틱)
+/// 원래 창에서 빠지므로 여기서는 `false`.
 fn commit(session: &Session, cursor: Point<Pixels>, window: &mut Window, cx: &mut App) -> bool {
     let Some(source) = hosts::tabs_of(session.source, cx) else {
         return false;
@@ -545,14 +576,16 @@ fn commit(session: &Session, cursor: Point<Pixels>, window: &mut Window, cx: &mu
                 let scale = platform::display_scale_at(cursor);
                 let origin = cursor - (session.grab + body) * scale;
                 let placement = Placement { origin, size, anchor: cursor, maximized: false };
-                match crate::app::open_window(Some(placement), vec![session.tab], cx) {
-                    Ok(()) => super::remove_tab(&source, session.tab, window, cx),
-                    // 새 창을 못 열었으면 탭은 원래 창에 그대로 둔다 — 탭이 사라지지 않게.
-                    Err(error) => {
-                        eprintln!("떼어 낸 탭의 창을 열지 못했다: {error:#}");
-                        false
+                let (tab, source_window) = (session.tab, window.window_handle());
+                crate::app::open_window(Some(placement), vec![tab], cx, move |opened, cx| match opened {
+                    // 이벤트 밖이라 원래 창은 핸들로 연다 — 그 사이 닫혔으면 뺄 것도 없다.
+                    Ok(()) => {
+                        let _ = source_window.update(cx, |_, window, cx| super::remove_tab(&source, tab, window, cx));
                     }
-                }
+                    // 새 창을 못 열었으면 탭은 원래 창에 그대로 둔다 — 탭이 사라지지 않게.
+                    Err(error) => eprintln!("떼어 낸 탭의 창을 열지 못했다: {error:#}"),
+                });
+                false
             }
         },
     }

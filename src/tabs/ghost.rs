@@ -28,14 +28,16 @@ fn origin_for(cursor: Point<Pixels>, grab: Point<Pixels>) -> Point<Pixels> {
     cursor - (grab + point(px(PAD), px(PAD))) * platform::display_scale_at(cursor)
 }
 
-/// 고스트 창을 연다. 실패하면(플랫폼이 팝업을 못 만들면) `None` — 고스트 없이 끌기만 계속된다.
+/// 고스트 창을 연다 — 창은 다음 틱에 열리고([`crate::app::when_opened`]) 연 창은 `opened` 가 받는다.
+/// 실패하면(플랫폼이 팝업을 못 만들면) `None` — 고스트 없이 끌기만 계속된다.
 pub fn open(
     title: SharedString,
     tab_width: f32,
     cursor: Point<Pixels>,
     grab: Point<Pixels>,
     cx: &mut App,
-) -> Option<AnyWindowHandle> {
+    opened: impl FnOnce(Option<AnyWindowHandle>, &mut App) + 'static,
+) {
     let origin = origin_for(cursor, grab);
     let window_size = size(px(tab_width + 2.0 * PAD), px(TAB_H + 2.0 * PAD));
     // 커서가 있는 모니터에 연다 — 화면 가장자리에서 GPUI 가 자리를 버리지 않게 모니터 안으로 당긴 자리로 열고,
@@ -54,13 +56,12 @@ pub fn open(
         window_background: WindowBackgroundAppearance::Transparent,
         ..Default::default()
     };
-    cx.open_window(options, move |window, cx| {
+    let task = cx.open_window(options, move |window, cx| {
         platform::set_overlay(window);
         platform::move_window(window, origin, cx);
         cx.new(|_| GhostTab { title, tab_width })
-    })
-    .ok()
-    .map(Into::into)
+    });
+    crate::app::when_opened(task, cx, |result, cx| opened(result.ok().map(Into::into), cx));
 }
 
 /// 고스트 창을 커서 자리로 옮긴다.

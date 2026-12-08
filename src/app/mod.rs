@@ -14,8 +14,8 @@ use crate::tabs::{TabList, drag, hosts};
 use crate::ui::chrome;
 use crate::workspace::{WorkspaceId, WorkspaceStore};
 use gpui::{
-    App, AppContext as _, Bounds, Pixels, Size, TitlebarOptions, Window, WindowBounds, WindowOptions, point, px,
-    size,
+    App, AppContext as _, Bounds, Pixels, Size, Task, TitlebarOptions, Window, WindowBounds, WindowHandle,
+    WindowOptions, point, px, size,
 };
 use gpui_component::Root;
 
@@ -53,10 +53,12 @@ pub fn init(cx: &mut App) {
 pub fn open_first_window(cx: &mut App) {
     let tabs = Vec::from_fn(INITIAL_TABS, |_| WorkspaceStore::create(cx));
     let placement = window_memory::restored(cx).or_else(|| Placement::initial(cx));
-    if let Err(error) = open_window(placement, tabs, cx) {
-        eprintln!("첫 창을 열지 못해 끝낸다: {error:#}");
-        cx.quit();
-    }
+    open_window(placement, tabs, cx, |opened, cx| {
+        if let Err(error) = opened {
+            eprintln!("첫 창을 열지 못해 끝낸다: {error:#}");
+            cx.quit();
+        }
+    });
 }
 
 /// [새 창] — 지금 창과 같은 크기로 한 칸 비켜 연다. 그대로 겹치면 아무 일도 안 일어난 것처럼 보인다.
@@ -65,15 +67,37 @@ fn open_new_window(current: &Window, cx: &mut App) {
     let placement =
         window_memory::placement_of(current, cx).map(Placement::cascaded).or_else(|| Placement::initial(cx));
     let tab = WorkspaceStore::create(cx);
-    if let Err(error) = open_window(placement, vec![tab], cx) {
-        eprintln!("새 창을 열지 못했다: {error:#}");
-        WorkspaceStore::remove(tab, cx);
-    }
+    open_window(placement, vec![tab], cx, move |opened, cx| {
+        if let Err(error) = opened {
+            eprintln!("새 창을 열지 못했다: {error:#}");
+            WorkspaceStore::remove(tab, cx);
+        }
+    });
 }
 
-/// 탭 창을 연다 — 창을 여는 유일한 길(관문). 첫 탭을 고른 채로 연다.
+/// 창이 열린 뒤(못 열었으면 그 에러로) `opened` 를 부른다. GPUI 의 창 열기는 비동기다(gpui-fast v0.1.22 부터 —
+/// 요청은 다음 틱에 처리된다). 기다리는 동안 요청(`task`)을 쥐고 있는다 — 떨어뜨리면 요청이 취소된다.
+pub fn when_opened<V: 'static>(
+    task: Task<anyhow::Result<WindowHandle<V>>>,
+    cx: &mut App,
+    opened: impl FnOnce(anyhow::Result<WindowHandle<V>>, &mut App) + 'static,
+) {
+    cx.spawn(async move |cx| {
+        let result = task.await;
+        cx.update(|cx| opened(result, cx));
+    })
+    .detach();
+}
+
+/// 탭 창을 연다 — 창을 여는 유일한 길(관문). 첫 탭을 고른 채로 연다. 창은 다음 틱에 열리고([`when_opened`]),
+/// 열렸는지는 `opened` 가 받는다 — 열리기 전에 그 창이 있다고 보고 움직이지 않는다.
 /// `placement` 가 있으면 그 자리가 있는 모니터에 맞춰([`placement::fit`]) 연다. 없으면(모니터를 읽지 못함) 주 모니터 가운데.
-pub fn open_window(placement: Option<Placement>, tabs: Vec<WorkspaceId>, cx: &mut App) -> anyhow::Result<()> {
+pub fn open_window(
+    placement: Option<Placement>,
+    tabs: Vec<WorkspaceId>,
+    cx: &mut App,
+    opened: impl FnOnce(anyhow::Result<()>, &mut App) + 'static,
+) {
     let (window_bounds, display_id, exact_origin) = match placement {
         None => (WindowBounds::Windowed(Bounds::centered(None, placement::fallback_size(cx), cx)), None, None),
         Some(placement) => {
@@ -113,7 +137,7 @@ pub fn open_window(placement: Option<Placement>, tabs: Vec<WorkspaceId>, cx: &mu
         show: !reveal_after_move,
         ..Default::default()
     };
-    cx.open_window(options, move |window, cx| {
+    let task = cx.open_window(options, move |window, cx| {
         platform::install_edge_magnet(window);
         // GPUI 의 창 열기 자리는 Windows 에서 테두리만큼 어긋날 수 있다 — 첫 그림 전에 바로잡는다.
         if let Some(origin) = exact_origin {
@@ -140,6 +164,6 @@ pub fn open_window(placement: Option<Placement>, tabs: Vec<WorkspaceId>, cx: &mu
         hosts::register(window.window_handle(), &list, cx);
         let view = cx.new(|cx| CommanderWindow::new(list, window, cx));
         cx.new(|cx| Root::new(view, window, cx))
-    })?;
-    Ok(())
+    });
+    when_opened(task, cx, |result, cx| opened(result.map(drop), cx));
 }
