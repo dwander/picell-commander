@@ -12,6 +12,12 @@ pub const BUTTON_RADIUS: f32 = 6.0;
 
 /// `hover` 는 마우스가 올라갔을 때 바탕 — 놓이는 면(틀·본문)에 따라 호출부가 고른다.
 pub fn icon_button(id: impl Into<ElementId>, icon: impl IconNamed, hover: Hsla) -> Stateful<Div> {
+    icon_button_with(id, Icon::new(icon).small(), hover)
+}
+
+/// 아이콘 크기를 호출부가 고르는 판 — 입력칸 안 작은 단추처럼 단추 크기도 다른 자리. 단추 크기·모서리는 `.size()`·`.rounded()`
+/// 로 덮는다.
+pub fn icon_button_with(id: impl Into<ElementId>, icon: Icon, hover: Hsla) -> Stateful<Div> {
     div()
         .id(id)
         .flex_shrink_0()
@@ -21,5 +27,5 @@ pub fn icon_button(id: impl Into<ElementId>, icon: impl IconNamed, hover: Hsla) 
         .justify_center()
         .rounded(px(BUTTON_RADIUS))
         .hover(move |style| style.bg(hover))
-        .child(Icon::new(icon).small())
+        .child(icon)
 }

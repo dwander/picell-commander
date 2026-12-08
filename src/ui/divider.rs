@@ -8,7 +8,8 @@
 //! 경계에서 하이라이트가 고른 탭(틀 아래 면) 쪽에 서는 것과 같은 규칙이다.
 //!
 //! 우물(작업대 — [`super::workbench`]) 안의 선은 [`Divider::in_well`] — 하이라이트 없는 한 줄([`crate::theme::AppColors::well_line`]).
-//! 하이라이트는 본문 면 기준 색이라 우물에 맞지 않는다.
+//! 하이라이트는 본문 면 기준 색이라 우물에 맞지 않는다. 입력칸(주소줄 — [`super::toolbar`]) 안의 선은 [`Divider::in_field`] —
+//! 입력칸 테두리 색(`input`) 한 줄. 입력칸은 본문에서 파인 면이라 본문 경계선·우물 선이 그 위에서 거의 안 보인다.
 //!
 //! Kit `Divider` 는 한 줄뿐이라 따로 둔다. 선 굵기는 크롬의 다른 선과 같다([`super::chrome::hairline_width`]).
 
@@ -32,6 +33,8 @@ enum Surface {
     Body,
     /// 우물 — 하이라이트 없는 한 줄.
     Well,
+    /// 입력칸 — 입력칸 테두리 색 한 줄.
+    Field,
 }
 
 impl Divider {
@@ -50,6 +53,12 @@ impl Divider {
         self.surface = Surface::Well;
         self
     }
+
+    /// 입력칸 안에 긋는다 — 입력칸 테두리 색 한 줄.
+    pub fn in_field(mut self) -> Self {
+        self.surface = Surface::Field;
+        self
+    }
 }
 
 impl RenderOnce for Divider {
@@ -60,6 +69,7 @@ impl RenderOnce for Divider {
             Surface::Body if FRAME_EDGE.highlight => vec![cx.theme().border, theme::app_colors(cx).surface_highlight],
             Surface::Body => vec![cx.theme().border],
             Surface::Well => vec![theme::app_colors(cx).well_line],
+            Surface::Field => vec![cx.theme().input],
         };
         let axis = self.axis;
         let lines = colors.into_iter().map(move |color| {

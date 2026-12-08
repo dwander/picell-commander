@@ -108,7 +108,7 @@ impl CommanderWindow {
         window.focus(&focus, cx);
         let shown = tabs.read(cx).active();
         let panes = shown.and_then(|id| WorkspaceStore::panes(id, cx));
-        let toolbar = cx.new(|_| Toolbar::new(panes.clone()));
+        let toolbar = cx.new(|cx| Toolbar::new(panes.clone(), window, cx));
         let sidebar = cx.new(|cx| Sidebar::new(panes.clone(), cx));
         let workbench = cx.new(|cx| Workbench::new(panes, cx));
         let this = Self {

@@ -124,6 +124,7 @@
 ### 규칙 14: 아이콘은 앱 자체 에셋으로
 `../lucide-icons/<name>.svg` → `assets/icons/` 복사 → [`AppIcon`](src/assets.rs) 에 변형 추가. Kit 포크에 앱 아이콘을 넣지 않는다.
 Kit 기본 아이콘(`IconName::WindowClose` 등)은 그대로 쓴다. lucide 에 없는 것은 picell-gpui 의 앱 아이콘(lucide 결)을 가져온다(`eject`).
+돋보기(`AppIcon::Search`)는 picell-gpui 의 손잡이 긴 모양(`search-long`) — lucide 돋보기는 손잡이가 짧아 검색으로 못 알아본다.
 
 ### 규칙 16: 줄바꿈은 LF — 파일을 통째로 다시 쓰지 않는다
 부분 수정은 `Edit` 로. 스크립트로 고쳤으면 `git diff --stat` 으로 규모를 본다.
@@ -139,7 +140,7 @@ Kit 기본 아이콘(`IconName::WindowClose` 등)은 그대로 쓴다. lucide �
 경계선 아래·오른쪽에 탭 윤곽과 같은 하이라이트가 붙는 겹선이고, 하이라이트는 탭의 것과 연동된다(`FRAME_EDGE.highlight` 를 끄면
 같이 꺼진다). `.border_b_1()` 같은 한쪽 테두리로 긋지 않는다(소스 규칙). 우물(작업대 — [`ui::workbench`](src/ui/workbench/mod.rs))
 안의 선은 `Divider::…().in_well()` — 하이라이트 없는 한 줄(`well_line`). 하이라이트는 본문 면 기준 색이라 우물에 맞지 않고,
-본문 경계선 색(`border`)은 우물 위에서 거의 안 보인다.
+본문 경계선 색(`border`)은 우물 위에서 거의 안 보인다. 입력칸(주소줄) 안의 선은 `.in_field()` — 입력칸 테두리 색(`input`) 한 줄.
 
 ---
 
@@ -301,7 +302,7 @@ src/
 ├── app/             창 열기·닫기(open_window = 창을 여는 유일한 길, placement = 모니터 맞추기·첫 창 크기·계단), 창 루트 뷰 CommanderWindow,
 │                    commands(단축키·메뉴), window_memory(창 배치 기억), esc_hold(Esc 길게 누르기)
 ├── tabs/            작업공간 탭 — 탭줄·끌기·고스트 (mod.rs 의 표)
-├── ui/              타이틀바·창 조절 단추·도구줄, sidebar/(사이드바 — 자리 행·꺼내기 단추), 크롬 치수(chrome.rs), 틀 경계 선(frame_edge.rs),
+├── ui/              타이틀바·창 조절 단추, toolbar/(도구줄 — 이동 단추·주소줄·검색 막대), sidebar/(사이드바 — 자리 행·꺼내기 단추), 크롬 치수(chrome.rs), 틀 경계 선(frame_edge.rs),
 │                    테마 토글(theme_switch.rs), 구분선(divider.rs — 규칙 22), 칸 크기 조절 손잡이(sash.rs)·계산(resize.rs)·
 │                    너비·패널 열림 기억(layout_memory.rs — 사이드바·패널·열은 폭, 두 판은 나눔 몫만), 얇은 스크롤 막대(thin_scrollbar.rs),
 │                    workbench/(작업대 — 명령 모음·두 판·오른쪽 패널(선반·미리보기)·상태줄을 한 우물에, mod.rs 의 표)
@@ -316,6 +317,7 @@ src/
 └── assets.rs        앱 아이콘 (assets/icons)
 .claude/skills/handoff/   윈도우 ↔ 맥 확인 요청·결과 우편함 (/handoff, scripts/handoff.py)
 .claude/skills/run-app/   격리 실행·가상 입력으로 앱 확인 (/run-app)
+docs/todo.md              나중 작업 — 자리만 잡아 둔 단추(폴더 기록·명령 팔레트), 검색 거르기
 scripts/
 ├── git-hooks/       pre-commit 훅 (core.hooksPath)
 ├── precommit.ps1    커밋 관문 (Windows) — precommit.sh 는 macOS 짝
