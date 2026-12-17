@@ -18,7 +18,7 @@ cargo build          # 기본(디버그). 자동화 채널은 debug_assertions �
 
 - ⚠ 빌드가 "failed to remove file …PicellCommander.exe" 로 실패하면 누군가 그 exe 를 실행 중이다. 내가 띄운 게 아니면
   (`Get-CimInstance Win32_Process -Filter "Name='PicellCommander.exe'"` 로 부모 프로세스·시작 시각 확인) **끄지 말고 사용자에게 묻는다.**
-- 맥은 `export CARGO_TARGET_DIR="$HOME/Library/Caches/picell-commander/target"` 뒤에 빌드한다(작업 폴더가 SMB 일 때 — `/handoff`).
+- 맥은 `export CARGO_TARGET_DIR="/Volumes/SN740_1TB/dev/caches/picell-commander/target"` 뒤에 빌드한다(작업 폴더가 SMB 일 때 — `/handoff`). 외장 SSD(SN740_1TB) 자리로, 셸 `cargo()` 함수가 쓰는 곳과 같다 — SSD 가 없으면 빌드하지 않는다.
   아래 스크립트들이 같은 변수로 실행 파일·격리 폴더를 찾는다.
 
 ## 2. 실행 — `scripts/launch.ps1` (맥 `scripts/launch.sh`)
@@ -88,7 +88,7 @@ cargo build          # 기본(디버그). 자동화 채널은 debug_assertions �
 같은 채널을 bash 스크립트로 쓴다 — 명령 문법·좌표 규칙은 위와 같다.
 
 ```bash
-export CARGO_TARGET_DIR="$HOME/Library/Caches/picell-commander/target"   # SMB 작업 폴더일 때
+export CARGO_TARGET_DIR="/Volumes/SN740_1TB/dev/caches/picell-commander/target"   # SMB 작업 폴더일 때
 cargo build
 scripts/launch.sh                                   # 앱을 활성화하지 않고 띄운다
 scripts/ctl.sh -b "drag 616 24 -300 400 16" -b "windows" -b "shot $TMPDIR/01.png"
